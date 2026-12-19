@@ -1,0 +1,67 @@
+name: Build & Release
+
+on:
+  push:
+    branches: [main, master]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup MSVC (x64)
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Run C++ unit tests
+        shell: cmd
+        run: cpp\test.bat
+
+      - name: Build single-file executable
+        shell: cmd
+        run: cpp\build.bat
+
+      - name: Package release zip and SHA256
+        shell: pwsh
+        run: |
+          Compress-Archive -Path "鸽屋咕.exe" -DestinationPath "GeWuGu-win64.zip" -Force
+          $h = (Get-FileHash "GeWuGu-win64.zip" -Algorithm SHA256).Hash.ToLower()
+          "$h  GeWuGu-win64.zip" | Set-Content -Encoding UTF8 "SHA256SUMS.txt"
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: GeWuGu-win64
+          path: |
+            GeWuGu-win64.zip
+            SHA256SUMS.txt
+
+  release:
+    needs: build-windows
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download build artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: GeWuGu-win64
+          path: dist
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/GeWuGu-win64.zip
+            dist/SHA256SUMS.txt
+          generate_release_notes: true

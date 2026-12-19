@@ -1,0 +1,2464 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>鸽屋咕</title>
+<style>
+  :root{
+    /* Surface hierarchy: canvas -> surface -> elevated / inset */
+    --bg-canvas:#0b0d11;
+    --bg-surface:#12161d;
+    --bg-elevated:#181e28;
+    --bg-hover:#1e2633;
+    --bg-inset:#080a0e;
+
+    /* Structural borders */
+    --border:#222936;
+    --border-strong:#303a4b;
+    --border-focus:#c99f38;
+
+    /* Brand accent (burnished brass) */
+    --gold:#cfa43a;
+    --gold-hi:#e5c469;
+    --gold-soft:#f4e3b2;
+    --gold-dim:#6e5820;
+    --gold-bg:rgba(207,164,58,.12);
+    --gold-ink:#181205;
+
+    /* Semantic status */
+    --jade:#34b884;
+    --jade-bg:rgba(52,184,132,.13);
+    --sky:#4c9be8;
+    --sky-bg:rgba(76,155,232,.13);
+    --crimson:#d45247;
+    --crimson-bg:rgba(212,82,71,.14);
+    --amber:#d89c3a;
+
+    /* Typography */
+    --fg:#ebe7de;
+    --fg-2:#9aa5b8;
+    --fg-3:#647086;
+    --radius:10px;
+    --radius-sm:7px;
+    --radius-xs:5px;
+    --font:"Segoe UI Variable Text","Segoe UI","Microsoft YaHei UI","PingFang SC",sans-serif;
+    --mono:"Cascadia Mono","Cascadia Code","Consolas",monospace;
+  }
+
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    font-family:var(--font);
+    font-size:13.5px;
+    line-height:1.5;
+    color:var(--fg);
+    background:
+      radial-gradient(760px 360px at 92% -12%, rgba(207,164,58,.065), transparent 62%),
+      var(--bg-canvas);
+    overflow:hidden;
+    user-select:none;
+    -webkit-font-smoothing:antialiased;
+    text-rendering:optimizeLegibility;
+  }
+
+  /* Custom scrollbars */
+  ::-webkit-scrollbar{width:8px;height:8px}
+  ::-webkit-scrollbar-thumb{
+    background:var(--border-strong);
+    border-radius:8px;
+    border:2px solid transparent;
+    background-clip:content-box;
+  }
+  ::-webkit-scrollbar-thumb:hover{background:#435168;background-clip:content-box}
+  ::-webkit-scrollbar-track{background:transparent}
+
+  /* Accessible focus ring */
+  :focus-visible{
+    outline:2px solid var(--gold);
+    outline-offset:2px;
+  }
+
+  /* ================= Shell ================= */
+  .app{display:flex;flex-direction:column;height:100vh}
+
+  .titlebar{
+    height:46px;
+    flex-shrink:0;
+    display:flex;
+    align-items:center;
+    gap:11px;
+    padding:0 0 0 18px;
+    background:var(--bg-surface);
+    border-bottom:1px solid var(--border);
+  }
+  .win-controls{
+    display:flex;align-items:stretch;height:100%;margin-left:8px;flex-shrink:0;
+  }
+  .win-btn{
+    width:46px;height:100%;border:none;background:transparent;
+    color:var(--fg-2);cursor:pointer;
+    display:inline-flex;align-items:center;justify-content:center;
+    transition:background .12s,color .12s;
+  }
+  .win-btn svg{width:13px;height:13px}
+  .win-btn:hover{background:rgba(255,255,255,.08);color:var(--fg)}
+  .win-btn.pin-btn.pinned{
+    color:var(--gold-hi);
+    background:rgba(207,164,58,.14);
+  }
+  .win-btn.pin-btn.pinned:hover{
+    background:rgba(207,164,58,.24);
+    color:var(--gold-soft);
+  }
+  .win-btn.close-btn:hover{background:#c42b1c;color:#fff}
+  .titlebar .logo{
+    width:28px;height:28px;border-radius:7px;
+    display:flex;align-items:center;justify-content:center;
+    background:linear-gradient(145deg,#271f0f,#151109);
+    border:1px solid rgba(207,164,58,.42);
+    box-shadow:inset 0 1px 0 rgba(244,227,178,.15);
+    flex-shrink:0;
+  }
+  .titlebar .logo svg{width:15px;height:15px;color:var(--gold-hi)}
+  .titlebar .brand{display:flex;align-items:baseline;gap:9px;min-width:0}
+  .titlebar h1{
+    font-size:14.5px;font-weight:700;color:var(--fg);letter-spacing:.2px;
+    white-space:nowrap;
+  }
+  .titlebar .brand-tag{
+    font-size:11px;font-weight:500;color:var(--fg-3);
+    padding:1px 7px;border-radius:999px;
+    background:var(--bg-inset);border:1px solid var(--border);
+    white-space:nowrap;
+  }
+  .titlebar .spacer{flex:1}
+  .titlebar .env{
+    display:inline-flex;align-items:center;gap:7px;
+    padding:4px 10px;border-radius:999px;
+    background:var(--bg-inset);border:1px solid var(--border);
+    font-size:11.5px;font-weight:500;color:var(--fg-2);
+  }
+  .dot{width:7px;height:7px;border-radius:50%;flex-shrink:0}
+  .dot.ok{background:var(--jade);box-shadow:0 0 0 3px rgba(52,184,132,.18)}
+  .dot.warn{background:var(--amber);box-shadow:0 0 0 3px rgba(216,156,58,.2)}
+  .dot.bad{background:var(--crimson);box-shadow:0 0 0 3px rgba(212,82,71,.22)}
+
+  /* Primary navigation tabs */
+  .tabs{
+    height:42px;
+    flex-shrink:0;
+    display:flex;
+    align-items:stretch;
+    gap:4px;
+    padding:0 16px;
+    background:rgba(18,22,29,.65);
+    border-bottom:1px solid var(--border);
+  }
+  .tab{
+    display:inline-flex;align-items:center;gap:7px;
+    padding:0 16px;
+    font-size:13px;font-weight:600;
+    color:var(--fg-2);
+    cursor:pointer;border:none;background:none;font-family:inherit;
+    position:relative;
+    transition:color .15s;
+  }
+  .tab svg{width:14px;height:14px;opacity:.7;transition:opacity .15s,color .15s}
+  .tab:hover{color:var(--fg)}
+  .tab:hover svg{opacity:.95}
+  .tab.active{color:var(--gold-soft)}
+  .tab.active svg{color:var(--gold-hi);opacity:1}
+  .tab.active::after{
+    content:"";
+    position:absolute;left:12px;right:12px;bottom:-1px;height:2px;
+    border-radius:2px 2px 0 0;
+    background:var(--gold-hi);
+  }
+
+  /* Workspace */
+  .workspace{flex:1;display:flex;min-height:0}
+  .main{flex:1;min-width:0;overflow-y:auto;padding:18px 20px 24px}
+  .page{display:none}
+  .page.active{display:block}
+  #page-sandbox.active{display:flex;flex-direction:column;min-height:100%}
+
+  /* Subtabs (Template page) */
+  .subtabs{
+    display:inline-flex;gap:4px;padding:3px;margin-bottom:14px;
+    background:var(--bg-inset);border:1px solid var(--border);border-radius:var(--radius-sm);
+  }
+  .subtab{
+    padding:6px 14px;border-radius:5px;border:1px solid transparent;
+    background:transparent;color:var(--fg-2);
+    font-family:inherit;font-size:12.5px;font-weight:600;
+    cursor:pointer;transition:background .15s,color .15s,border-color .15s;
+  }
+  .subtab:hover{color:var(--fg)}
+  .subtab.active{
+    background:var(--bg-elevated);
+    color:var(--gold-soft);
+    border-color:var(--border-strong);
+  }
+
+  /* ================= Right Action Panel ================= */
+  .action-panel{
+    width:236px;
+    flex-shrink:0;
+    display:flex;
+    flex-direction:column;
+    border-left:1px solid var(--border);
+    padding:18px 16px 16px;
+    background:var(--bg-surface);
+  }
+  .action-panel .ap-label{
+    font-size:11px;font-weight:600;color:var(--fg-3);
+    margin:0 2px 10px;
+    display:flex;align-items:center;justify-content:space-between;
+  }
+  .ap-divider{height:1px;background:var(--border);margin:14px 0}
+  .ap-spacer{flex:1;min-height:16px}
+
+  /* Buttons */
+  .btn{
+    display:inline-flex;align-items:center;justify-content:center;gap:7px;
+    padding:8px 14px;
+    border-radius:var(--radius-sm);
+    border:1px solid var(--border-strong);
+    background:var(--bg-elevated);
+    color:var(--fg);
+    font-family:inherit;font-size:12.5px;font-weight:600;
+    cursor:pointer;
+    transition:background .14s,border-color .14s,color .14s,transform .08s;
+    white-space:nowrap;
+  }
+  .btn svg{width:14px;height:14px;flex-shrink:0}
+  .btn:hover{background:var(--bg-hover);border-color:#425068}
+  .btn:active{transform:translateY(1px)}
+  .btn:disabled{opacity:.45;cursor:not-allowed;transform:none}
+
+  .btn-gold{
+    background:linear-gradient(180deg,#e4c265 0%,#c79b2e 100%);
+    color:var(--gold-ink);
+    border-color:#9c7a22;
+    box-shadow:inset 0 1px 0 rgba(255,248,220,.35), 0 2px 10px rgba(207,164,58,.18);
+  }
+  .btn-gold:hover{
+    background:linear-gradient(180deg,#edd07a 0%,#d2a637 100%);
+    border-color:#b58e29;
+  }
+  .btn-danger{
+    background:rgba(212,82,71,.12);
+    color:#f2a59e;
+    border-color:rgba(212,82,71,.36);
+  }
+  .btn-danger:hover{
+    background:rgba(212,82,71,.22);
+    color:#ffd7d3;
+    border-color:rgba(212,82,71,.58);
+  }
+  .btn-ghost{
+    background:transparent;
+    border-color:transparent;
+    color:var(--fg-2);
+  }
+  .btn-ghost:hover{
+    background:var(--bg-hover);
+    border-color:var(--border);
+    color:var(--fg);
+  }
+  .btn-sm{padding:5px 10px;font-size:11.5px;border-radius:var(--radius-xs)}
+  .btn-lg{padding:11px 16px;font-size:13.5px}
+  .btn-block{width:100%}
+  .btn-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+
+  /* Tactile toggle switch row (for #guardCheck) */
+  .check-row{
+    display:flex;align-items:center;justify-content:space-between;gap:10px;
+    padding:9px 11px;margin:10px 0 12px;
+    border-radius:var(--radius-sm);
+    background:var(--bg-inset);
+    border:1px solid var(--border);
+    cursor:pointer;
+    font-size:12px;color:var(--fg-2);
+    transition:border-color .15s,color .15s;
+  }
+  .check-row:hover{border-color:var(--border-strong);color:var(--fg)}
+  .check-row .check-text{display:flex;align-items:center;gap:7px}
+  .check-row .check-text svg{width:14px;height:14px;color:var(--fg-3)}
+  .check-row input{
+    appearance:none;-webkit-appearance:none;
+    width:32px;height:18px;border-radius:999px;
+    background:var(--bg-elevated);border:1px solid var(--border-strong);
+    position:relative;cursor:pointer;flex-shrink:0;
+    transition:background .18s,border-color .18s;
+  }
+  .check-row input::after{
+    content:"";position:absolute;top:2px;left:2px;
+    width:12px;height:12px;border-radius:50%;
+    background:var(--fg-2);
+    transition:transform .18s,background .18s;
+  }
+  .check-row input:checked{
+    background:rgba(207,164,58,.28);
+    border-color:var(--gold);
+  }
+  .check-row input:checked::after{
+    transform:translateX(14px);
+    background:var(--gold-hi);
+  }
+
+  /* Right sidebar stat grid */
+  .stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .stat-cell{
+    background:var(--bg-inset);
+    border:1px solid var(--border);
+    border-radius:var(--radius-sm);
+    padding:10px 10px 9px;
+    text-align:left;
+  }
+  .stat-cell .lab{font-size:11px;color:var(--fg-3);line-height:1.2}
+  .stat-cell .num{
+    font-size:18px;font-weight:700;color:var(--fg);
+    font-family:var(--mono);font-variant-numeric:tabular-nums;
+    letter-spacing:-.4px;margin-top:4px;line-height:1.15;
+  }
+  .stat-cell.accent .num{color:var(--gold-soft)}
+  .stat-cell.live .num{color:var(--jade)}
+
+  /* ================= Cards & Grids ================= */
+  .card{
+    background:var(--bg-surface);
+    border:1px solid var(--border);
+    border-radius:var(--radius);
+    padding:16px 18px;
+    margin-bottom:14px;
+  }
+  .card-head{
+    display:flex;align-items:center;gap:8px;
+    margin-bottom:14px;min-height:24px;
+  }
+  .card-head svg{width:15px;height:15px;color:var(--gold);flex-shrink:0}
+  .card-head h3{font-size:13.5px;font-weight:600;color:var(--fg);letter-spacing:.1px}
+  .card-head .hint{
+    margin-left:auto;font-size:11.5px;color:var(--fg-3);font-weight:400;
+    display:flex;gap:6px;align-items:center;
+  }
+  .sel-pill{
+    padding:2px 8px;border-radius:999px;
+    background:var(--gold-bg);border:1px solid rgba(207,164,58,.32);
+    color:var(--gold-soft);font-size:11px;font-weight:600;
+    font-variant-numeric:tabular-nums;
+  }
+
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+  @media(max-width:1080px){.grid2{grid-template-columns:1fr}}
+
+  /* ================= Tables ================= */
+  .table-wrap{overflow:auto;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg-inset)}
+  table{width:100%;border-collapse:collapse}
+  th{
+    text-align:left;font-size:11.5px;font-weight:600;color:var(--fg-3);
+    padding:9px 14px;border-bottom:1px solid var(--border);
+    background:rgba(18,22,29,.85);
+    white-space:nowrap;
+  }
+  td{
+    padding:11px 14px;border-bottom:1px solid var(--border);
+    font-size:13px;color:var(--fg);vertical-align:middle;
+  }
+  tbody tr{transition:background .12s}
+  tbody tr:hover{background:rgba(255,255,255,.025)}
+  tbody tr:last-child td{border-bottom:none}
+  tbody tr.selectable{cursor:pointer}
+  tbody tr.selected{background:rgba(207,164,58,.09)}
+  tbody tr.selected:hover{background:rgba(207,164,58,.13)}
+  td.dim{color:var(--fg-3);font-size:12px}
+  td.mono{font-family:var(--mono);font-size:12px;color:var(--fg-2);font-variant-numeric:tabular-nums}
+  td.ops{display:flex;gap:6px;align-items:center}
+
+  .box-name-cell{display:flex;align-items:center;gap:9px;font-weight:600}
+  .row-check{
+    width:15px;height:15px;border-radius:4px;flex-shrink:0;
+    border:1px solid var(--border-strong);background:var(--bg-surface);
+    display:inline-flex;align-items:center;justify-content:center;
+    transition:background .12s,border-color .12s;
+  }
+  .row-check svg{width:10px;height:10px;color:var(--gold-ink);opacity:0;transition:opacity .12s}
+  tr.selected .row-check{background:var(--gold-hi);border-color:var(--gold-hi)}
+  tr.selected .row-check svg{opacity:1}
+  .row-check.locked{border-style:dashed;opacity:.45}
+
+  /* Badges */
+  .badge{
+    display:inline-flex;align-items:center;gap:6px;
+    padding:2px 9px;border-radius:999px;
+    font-size:11.5px;font-weight:600;white-space:nowrap;
+    border:1px solid transparent;
+  }
+  .badge::before{content:"";width:5px;height:5px;border-radius:50%;background:currentColor}
+  .badge-ok{background:var(--jade-bg);color:var(--jade);border-color:rgba(52,184,132,.25)}
+  .badge-wait{background:var(--sky-bg);color:var(--sky);border-color:rgba(76,155,232,.25)}
+  .badge-off{background:rgba(100,112,134,.12);color:var(--fg-3);border-color:rgba(100,112,134,.2)}
+  .badge-warn{background:var(--gold-bg);color:var(--gold-hi);border-color:rgba(207,164,58,.28)}
+
+  /* ================= Forms & Inputs ================= */
+  .field{margin-bottom:13px}
+  .field label{display:block;font-size:12px;font-weight:500;color:var(--fg-2);margin-bottom:6px}
+  .field input,.field select{
+    width:100%;padding:8px 11px;border-radius:var(--radius-sm);
+    background:var(--bg-inset);border:1px solid var(--border);color:var(--fg);
+    font-family:inherit;font-size:13px;outline:none;
+    transition:border-color .14s,box-shadow .14s;
+  }
+  .field input:focus,.field select:focus{
+    border-color:var(--border-focus);
+    box-shadow:0 0 0 3px rgba(207,164,58,.14);
+  }
+  .inline{display:flex;gap:8px;align-items:center}
+  .inline input{
+    flex:1;padding:7px 10px;border-radius:var(--radius-xs);
+    background:var(--bg-inset);border:1px solid var(--border);color:var(--fg);
+    font-family:var(--mono);font-size:12px;outline:none;
+    transition:border-color .14s;
+  }
+  .inline input:focus{border-color:var(--border-focus)}
+
+  .path-row{display:flex;gap:8px;align-items:center;margin-bottom:10px}
+  .path-label{width:110px;flex-shrink:0;font-size:12px;color:var(--fg-2)}
+  .path-row input{
+    flex:1;padding:8px 11px;border-radius:var(--radius-sm);
+    background:var(--bg-inset);border:1px solid var(--border);color:var(--fg);
+    font-family:var(--mono);font-size:12px;outline:none;
+    transition:border-color .14s;
+  }
+  .path-row input:focus{border-color:var(--border-focus)}
+
+  /* ================= Template Rules ================= */
+  .helper-note{
+    color:var(--fg-2);font-size:12px;margin-bottom:14px;line-height:1.65;
+    padding:9px 12px;border-radius:var(--radius-sm);
+    background:var(--bg-inset);border:1px solid var(--border);
+  }
+  .helper-note code{
+    font-family:var(--mono);font-size:11.5px;color:var(--gold-hi);
+    background:rgba(207,164,58,.1);padding:1px 5px;border-radius:4px;
+  }
+
+  .rule-group{
+    margin-bottom:12px;
+    border:1px solid var(--border);
+    border-radius:var(--radius-sm);
+    overflow:hidden;
+    background:var(--bg-inset);
+  }
+  .rule-group:last-child{margin-bottom:0}
+  .rule-head{
+    display:flex;align-items:center;gap:10px;padding:8px 12px;
+    background:var(--bg-elevated);
+    border-bottom:1px solid var(--border);
+  }
+  .rule-head .tag{
+    font-family:var(--mono);font-size:11px;font-weight:600;
+    padding:2px 8px;border-radius:4px;
+    background:var(--gold-bg);color:var(--gold-hi);
+    border:1px solid rgba(207,164,58,.24);
+  }
+  .rule-head .desc{font-size:12px;color:var(--fg-2)}
+  .rule-head .cnt{
+    margin-left:auto;font-family:var(--mono);font-size:11px;color:var(--fg-3);
+    font-variant-numeric:tabular-nums;
+  }
+  .rule-body{padding:8px 12px 10px}
+  .rule-path{
+    display:flex;align-items:center;gap:10px;
+    padding:5px 6px;border-radius:4px;font-size:12px;
+    transition:background .12s;
+  }
+  .rule-path:hover{background:rgba(255,255,255,.03)}
+  .rule-path code{
+    flex:1;font-family:var(--mono);font-size:11.5px;color:var(--fg-2);
+    word-break:break-all;line-height:1.5;user-select:text;
+  }
+  .rule-del{
+    width:22px;height:22px;border-radius:4px;border:none;background:transparent;
+    color:var(--fg-3);font-size:15px;line-height:1;cursor:pointer;flex-shrink:0;
+    display:inline-flex;align-items:center;justify-content:center;
+    transition:background .12s,color .12s;
+  }
+  .rule-del:hover{background:var(--crimson-bg);color:#f28b82}
+
+  .tpl-file{
+    display:flex;align-items:center;gap:8px;margin-bottom:10px;padding:7px 11px;
+    background:var(--bg-inset);border:1px solid var(--border);border-radius:var(--radius-sm);
+    font-size:12px;color:var(--fg-2);
+  }
+  .tpl-file code{font-family:var(--mono);color:var(--gold-hi);font-size:12px;user-select:text}
+
+  /* ================= Editors & Logs ================= */
+  .logbox{
+    background:var(--bg-inset);border:1px solid var(--border);border-radius:var(--radius-sm);
+    padding:10px 12px;font-family:var(--mono);font-size:11.5px;color:var(--fg-2);
+    height:230px;overflow-y:auto;line-height:1.7;user-select:text;
+  }
+  .logbox .t{color:var(--fg-3);margin-right:4px}
+  .logbox .l-ok{color:var(--jade)}
+  .logbox .l-warn{color:var(--gold-hi)}
+  .logbox .l-err{color:#eb7b71}
+  .logbox .l-ok .t,.logbox .l-warn .t,.logbox .l-err .t{color:var(--fg-3)}
+
+  textarea.editor{
+    width:100%;height:300px;
+    background:var(--bg-inset);border:1px solid var(--border);
+    border-radius:var(--radius-sm);color:var(--fg);
+    font-family:var(--mono);font-size:12px;
+    padding:12px 13px;resize:vertical;outline:none;line-height:1.65;
+    user-select:text;tab-size:2;
+    transition:border-color .14s;
+  }
+  textarea.editor:focus{border-color:var(--border-focus)}
+
+  /* ================= Monitor ================= */
+  .mon-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(116px,1fr));gap:10px}
+  .mon-summary .ms{
+    background:var(--bg-inset);border:1px solid var(--border);border-radius:var(--radius-sm);
+    padding:11px 12px;text-align:left;
+  }
+  .mon-summary .ms .l{font-size:11px;color:var(--fg-3)}
+  .mon-summary .ms .n{
+    display:flex;align-items:baseline;justify-content:space-between;gap:6px;
+    font-size:18px;font-weight:700;color:var(--fg);
+    font-family:var(--mono);font-variant-numeric:tabular-nums;
+    margin-top:4px;line-height:1.15;
+  }
+  .mon-summary .ms .p{
+    font-size:11.5px;font-weight:500;color:var(--fg-2);
+    font-family:var(--mono);font-variant-numeric:tabular-nums;
+  }
+  .mon-summary .ms.accent .n{color:var(--gold-soft)}
+  .mon-summary .ms.live .n{color:var(--jade)}
+
+  .mon-card{
+    background:var(--bg-surface);
+    border:1px solid var(--border);
+    border-radius:var(--radius);
+    padding:15px 17px;
+    margin-bottom:12px;
+  }
+  .mon-card.is-running{border-color:rgba(52,184,132,.32)}
+  .mon-head{display:flex;align-items:center;gap:10px;margin-bottom:5px;flex-wrap:wrap}
+  .mon-head .name{font-size:14.5px;font-weight:700;color:var(--fg)}
+  .mon-head .meta{
+    margin-left:auto;font-size:11.5px;color:var(--fg-3);
+    font-family:var(--mono);font-variant-numeric:tabular-nums;
+  }
+  .mon-title{
+    font-size:12px;color:var(--fg-2);margin-bottom:12px;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  }
+  .metric-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
+  @media(max-width:1200px){.metric-grid{grid-template-columns:repeat(3,1fr)}}
+  .metric{
+    background:var(--bg-inset);border:1px solid var(--border);
+    border-radius:var(--radius-sm);padding:9px 11px;
+  }
+  .metric .m-lab{font-size:11px;color:var(--fg-3)}
+  .metric .m-row{
+    display:flex;align-items:baseline;justify-content:space-between;gap:6px;
+    margin-top:4px;
+  }
+  .metric .m-val{
+    font-size:15px;font-weight:700;color:var(--fg);
+    font-family:var(--mono);font-variant-numeric:tabular-nums;
+  }
+  .metric .m-pct{
+    font-size:11.5px;font-weight:600;color:var(--fg-2);
+    font-family:var(--mono);font-variant-numeric:tabular-nums;
+  }
+  .metric .m-bar{height:3px;background:var(--bg-elevated);border-radius:2px;margin-top:7px;overflow:hidden}
+  .metric .m-bar i{
+    display:block;height:100%;border-radius:2px;
+    background:linear-gradient(90deg,var(--gold),var(--gold-hi));
+    transition:width .35s ease;
+  }
+  .metric .m-bar i.hot{background:linear-gradient(90deg,#c94c41,#ed8379)}
+
+  /* ================= Config Details ================= */
+  .link-toggles{
+    display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px;
+  }
+  @media(max-width:960px){.link-toggles{grid-template-columns:1fr}}
+  .link-toggles .check-row{margin:0}
+  .env-chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:12px}
+  .env-chip{
+    display:inline-flex;align-items:center;gap:6px;
+    padding:4px 10px;border-radius:999px;
+    font-size:11.5px;font-family:var(--mono);
+    border:1px solid var(--border);background:var(--bg-inset);color:var(--fg-3);
+  }
+  .env-chip.ok{color:var(--jade);border-color:rgba(52,184,132,.32);background:rgba(52,184,132,.07)}
+  .env-chip.bad{color:#f28b82;border-color:rgba(212,82,71,.38);background:rgba(212,82,71,.08)}
+
+  .kv-table td{padding:8px 4px;border-bottom:1px solid var(--border);font-size:12.5px}
+  .kv-table td:first-child{color:var(--fg-3);width:38%}
+  .kv-table td:last-child{color:var(--fg-2);font-family:var(--mono);font-size:11.5px;word-break:break-all;user-select:text}
+  .kv-table tr:last-child td{border-bottom:none}
+
+  /* Empty state */
+  .empty-state{
+    text-align:center;padding:34px 16px;color:var(--fg-3);font-size:12.5px;
+  }
+
+  /* ================= Modal & Toast ================= */
+  .modal-mask{
+    position:fixed;inset:0;background:rgba(4,6,10,.72);backdrop-filter:blur(3px);
+    display:none;align-items:center;justify-content:center;z-index:400;
+  }
+  .modal-mask.show{display:flex}
+  .modal{
+    width:540px;max-width:94vw;
+    background:var(--bg-surface);
+    border:1px solid var(--border-strong);
+    border-radius:var(--radius);
+    box-shadow:0 24px 64px rgba(0,0,0,.62);
+    overflow:hidden;
+    animation:modalIn .14s ease-out;
+  }
+  @keyframes modalIn{from{opacity:0;transform:translateY(6px) scale(.985)}to{opacity:1;transform:none}}
+  .modal-head{
+    display:flex;align-items:center;justify-content:space-between;
+    padding:13px 18px;border-bottom:1px solid var(--border);
+  }
+  .modal-head h3{font-size:14px;font-weight:600;color:var(--fg)}
+  .modal-head .x{
+    width:26px;height:26px;border-radius:6px;
+    background:none;border:none;color:var(--fg-3);
+    font-size:18px;cursor:pointer;line-height:1;
+    display:inline-flex;align-items:center;justify-content:center;
+    transition:background .12s,color .12s;
+  }
+  .modal-head .x:hover{background:var(--bg-hover);color:var(--fg)}
+  .modal-body{padding:16px 18px;max-height:74vh;overflow-y:auto}
+  .modal-tabs{
+    display:flex;gap:4px;padding:3px;margin-bottom:14px;
+    background:var(--bg-inset);border:1px solid var(--border);border-radius:var(--radius-sm);
+  }
+  .modal-tab{
+    flex:1;padding:6px 10px;border-radius:5px;border:1px solid transparent;
+    background:transparent;color:var(--fg-2);font-family:inherit;font-size:12px;font-weight:600;
+    cursor:pointer;transition:background .14s,color .14s,border-color .14s;
+  }
+  .modal-tab:hover{color:var(--fg)}
+  .modal-tab.active{background:var(--bg-elevated);color:var(--gold-soft);border-color:var(--border-strong)}
+  .modal-pane{display:none}
+  .modal-pane.active{display:block}
+  .sub-pills{
+    display:inline-flex;gap:4px;padding:3px;margin-bottom:12px;
+    background:var(--bg-inset);border:1px solid var(--border);border-radius:var(--radius-xs);
+  }
+  .sub-pill{
+    padding:4px 11px;border-radius:4px;border:1px solid transparent;
+    background:transparent;color:var(--fg-2);font-family:inherit;font-size:11.5px;font-weight:600;
+    cursor:pointer;transition:background .12s,color .12s;
+  }
+  .sub-pill:hover{color:var(--fg)}
+  .sub-pill.active{background:var(--bg-elevated);color:var(--gold-soft);border-color:var(--border-strong)}
+  .sub-pane{display:none}
+  .sub-pane.active{display:block}
+  .perm-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  @media(max-width:560px){.perm-grid{grid-template-columns:1fr}}
+  .perm-item{
+    display:flex;align-items:flex-start;gap:9px;padding:9px 10px;
+    border-radius:var(--radius-sm);background:var(--bg-inset);border:1px solid var(--border);
+    cursor:pointer;transition:border-color .14s;
+  }
+  .perm-item:hover{border-color:var(--border-strong)}
+  .perm-item input{width:15px;height:15px;margin-top:2px;accent-color:var(--gold);cursor:pointer;flex-shrink:0}
+  .perm-item .p-title{font-size:12px;font-weight:600;color:var(--fg);line-height:1.3}
+  .perm-item .p-sub{font-size:11px;color:var(--fg-3);margin-top:2px;line-height:1.35}
+  .mini-area{
+    width:100%;height:68px;padding:8px 10px;border-radius:var(--radius-sm);
+    background:var(--bg-inset);border:1px solid var(--border);color:var(--fg);
+    font-family:var(--mono);font-size:11.5px;line-height:1.5;resize:vertical;outline:none;user-select:text;
+  }
+  .mini-area:focus{border-color:var(--border-focus)}
+  .border-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .border-row select{width:auto;min-width:118px;padding:6px 9px;font-size:12px}
+  .form-row2{display:grid;grid-template-columns:1fr 124px;gap:10px}
+  .swatch-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:2px 0}
+  .swatch{
+    width:24px;height:24px;border-radius:50%;border:2px solid transparent;
+    cursor:pointer;padding:0;position:relative;
+    transition:transform .12s,border-color .12s,box-shadow .12s;
+  }
+  .swatch:hover{transform:scale(1.1)}
+  .swatch.active{border-color:#fff;box-shadow:0 0 0 2px var(--gold)}
+  .swatch-custom{
+    display:inline-flex;align-items:center;gap:6px;margin-left:4px;
+    font-size:11.5px;color:var(--fg-2);
+  }
+  .swatch-custom input[type=color]{
+    width:26px;height:24px;padding:0;border:1px solid var(--border-strong);
+    border-radius:5px;background:var(--bg-inset);cursor:pointer;
+  }
+  .box-color-dot{
+    width:8px;height:8px;border-radius:50%;flex-shrink:0;
+    box-shadow:0 0 0 1px rgba(255,255,255,.15);
+  }
+  .adv-details{
+    margin-top:6px;border:1px solid var(--border);border-radius:var(--radius-sm);
+    background:var(--bg-inset);overflow:hidden;
+  }
+  .adv-details summary{
+    padding:9px 12px;font-size:12px;font-weight:600;color:var(--fg-2);
+    cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;
+  }
+  .adv-details summary::-webkit-details-marker{display:none}
+  .adv-details summary::after{content:"▸";font-size:11px;color:var(--fg-3);transition:transform .15s}
+  .adv-details[open] summary::after{transform:rotate(90deg)}
+  .adv-details[open] summary{border-bottom:1px solid var(--border);color:var(--fg)}
+  .adv-body{padding:12px}
+  .adv-checks{display:flex;flex-direction:column;gap:8px;margin-top:4px}
+  .adv-check{
+    display:flex;align-items:center;gap:8px;font-size:12px;color:var(--fg-2);cursor:pointer;
+  }
+  .adv-check input{width:15px;height:15px;accent-color:var(--gold);cursor:pointer}
+  .field-hint{font-size:11px;color:var(--fg-3);margin-top:4px}
+  .th-check{display:inline-flex;align-items:center;gap:8px;cursor:pointer}
+  .modal-foot{
+    display:flex;justify-content:flex-end;gap:8px;
+    padding:12px 18px;border-top:1px solid var(--border);
+    background:rgba(8,10,14,.4);
+  }
+
+  .ob-steps{display:flex;gap:8px;margin-bottom:14px}
+  .ob-step{
+    flex:1;padding:7px 10px;border-radius:var(--radius-sm);
+    background:var(--bg-inset);border:1px solid var(--border);
+    font-size:12px;font-weight:600;color:var(--fg-3);text-align:center;
+  }
+  .ob-step.active{color:var(--gold-soft);border-color:rgba(207,164,58,.45);background:var(--gold-bg)}
+  .ob-step.done{color:var(--jade);border-color:rgba(52,184,132,.35)}
+  .disk-loc{
+    display:flex;align-items:center;gap:8px;padding:7px 10px;margin-bottom:12px;
+    border-radius:var(--radius-sm);background:var(--bg-inset);border:1px solid var(--border);
+    font-size:11.5px;color:var(--fg-3);
+  }
+  .disk-loc code{font-family:var(--mono);color:var(--fg-2);word-break:break-all;user-select:text}
+  .toast{
+    position:fixed;right:22px;bottom:22px;
+    padding:10px 15px;border-radius:var(--radius-sm);
+    background:var(--bg-elevated);
+    border:1px solid var(--border-strong);
+    border-left:3px solid var(--gold);
+    color:var(--fg);font-size:12.5px;font-weight:500;
+    box-shadow:0 12px 32px rgba(0,0,0,.52);
+    opacity:0;transform:translateY(10px);
+    transition:opacity .2s,transform .2s;
+    pointer-events:none;z-index:500;
+  }
+  .toast.show{opacity:1;transform:none}
+
+  @media (prefers-reduced-motion: reduce){
+    *,*::before,*::after{animation-duration:.01ms !important;transition-duration:.01ms !important}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- 标题栏 -->
+  <header class="titlebar">
+    <div class="logo" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 2 3 7v10l9 5 9-5V7z"/><path d="m3 7 9 5 9-5"/><path d="M12 12v10"/>
+      </svg>
+    </div>
+    <div class="brand">
+      <h1>鸽屋咕</h1>
+      <span class="brand-tag">Sandboxie-Plus</span>
+    </div>
+    <div class="spacer"></div>
+    <div class="env" id="envBadge" title="Sandboxie-Plus 状态"><span class="dot warn" id="envDot"></span><span id="envText">检测沙盒中…</span></div>
+    <div class="win-controls">
+      <button class="win-btn pin-btn" id="btnPinWin" title="窗口置顶" onclick="toggleTopMost()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/>
+        </svg>
+      </button>
+      <button class="win-btn" title="最小化" onclick="winMinimize()">
+        <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.3"><line x1="1.5" y1="6" x2="10.5" y2="6"/></svg>
+      </button>
+      <button class="win-btn" id="btnMaxWin" title="最大化 / 还原" onclick="winMaximize()">
+        <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.2"><rect x="2" y="2" width="8" height="8" rx="1"/></svg>
+      </button>
+      <button class="win-btn close-btn" title="关闭" onclick="winClose()">
+        <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><line x1="2.2" y1="2.2" x2="9.8" y2="9.8"/><line x1="9.8" y1="2.2" x2="2.2" y2="9.8"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- 标签栏 -->
+  <nav class="tabs" id="tabs" role="tablist">
+    <button class="tab active" data-tab="sandbox" role="tab" aria-selected="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 8v8a2 2 0 0 1-1 1.73l-7 4a2 2 0 0 1-2 0l-7-4A2 2 0 0 1 3 16V8a2 2 0 0 1 1-1.73l7-4a2 2 0 0 1 2 0l7 4A2 2 0 0 1 21 8z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>
+      <span>沙盒管理</span>
+    </button>
+    <button class="tab" data-tab="template" role="tab" aria-selected="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+      <span>模板管理</span>
+    </button>
+    <button class="tab" data-tab="monitor" role="tab" aria-selected="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 3v18h18"/><path d="m7 15 4-5 3 3 5-7"/></svg>
+      <span>资源监控</span>
+    </button>
+    <button class="tab" data-tab="config" role="tab" aria-selected="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
+      <span>配置与日志</span>
+    </button>
+  </nav>
+
+  <!-- 工作区 -->
+  <div class="workspace">
+    <main class="main">
+
+      <!-- 沙盒管理 -->
+      <section class="page active" id="page-sandbox">
+        <div class="card" style="flex:1;display:flex;flex-direction:column;margin-bottom:0">
+          <div class="card-head">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 8v8a2 2 0 0 1-1 1.73l-7 4a2 2 0 0 1-2 0l-7-4A2 2 0 0 1 3 16V8a2 2 0 0 1 1-1.73l7-4a2 2 0 0 1 2 0l7 4A2 2 0 0 1 21 8z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>
+            <h3>沙盒列表</h3>
+            <span class="hint">
+              <span class="sel-pill" id="selCountPill" style="display:none">已选 0 个</span>
+              <span>点击行可多选</span>
+            </span>
+          </div>
+          <div class="table-wrap" style="flex:1">
+            <table>
+              <thead><tr>
+                <th style="width:26%"><span class="th-check" onclick="toggleSelectAll()"><span class="row-check" id="thSelectAll"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="2 6.5 4.8 9.2 10 3"/></svg></span><span>沙盒名称</span></span></th>
+                <th style="width:16%">状态</th>
+                <th style="width:44%">说明</th>
+                <th style="width:14%">操作</th>
+              </tr></thead>
+              <tbody id="boxTable"><tr><td colspan="4" class="dim">加载中…</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 模板管理 -->
+      <section class="page" id="page-template">
+        <div class="subtabs" id="tplSubtabs">
+          <button class="subtab active" data-sub="rules">可视化配置</button>
+          <button class="subtab" data-sub="editor">模板编辑器</button>
+          <button class="subtab" data-sub="sbie_ini">Sandboxie.ini</button>
+        </div>
+
+        <!-- 可视化规则 -->
+        <div id="tplRulesPane">
+          <div class="card">
+            <div class="card-head">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+              <h3>路径规则</h3>
+            </div>
+            <p class="helper-note">
+              <code>{GAME_ROOT}</code> 代表游戏安装目录，更换路径后自动适配。添加、删除规则或修改参数后自动保存，点击下方按钮写入 Sandboxie。
+            </p>
+            <div id="ruleGroups"></div>
+          </div>
+          <div class="card">
+            <div class="card-head">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+              <h3>其他参数</h3>
+              <span class="hint">修改后自动保存</span>
+            </div>
+            <div class="grid3">
+              <div class="field"><label for="copyLimit">CopyLimitKb（迁移阈值 KB）</label><input type="number" id="copyLimit" value="1024" onchange="saveTemplate(true)"></div>
+              <div class="field"><label for="boxTitle">BoxNameTitle（窗口标题标识）</label><input type="text" id="boxTitle" value="y" onchange="saveTemplate(true)"></div>
+              <div class="field"><label for="boxPrefix">沙盒前缀</label><input type="text" id="boxPrefix" value="JX3_" onchange="saveTemplate(true)"></div>
+            </div>
+            <div class="btn-row">
+              <button class="btn btn-gold" onclick="applyTemplate(true)">应用到全部沙盒</button>
+              <button class="btn" onclick="applyTemplate(false)">应用到选中</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 模板编辑器 -->
+        <div id="tplEditorPane" style="display:none">
+          <div class="card">
+            <div class="card-head">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 4h16v16H4z"/><path d="M8 9h8M8 13h8M8 17h5"/></svg>
+              <h3>模板编辑器</h3>
+            </div>
+            <p class="helper-note">
+              支持键：<code>ReadFilePath</code>（可多行）、<code>DontCopy</code>、<code>CopyAlways</code>、<code>WriteFilePath</code>、<code>CopyLimitKb</code>、<code>BoxNameTitle</code>、<code>BoxPrefix</code>；以 <code>;</code> 开头为注释。
+            </p>
+            <div class="tpl-file">模板文件：<code>jx3_template.ini</code> <span style="color:var(--fg-3)">|</span> <code id="tplFilePath">templates\jx3_template.ini</code></div>
+            <textarea class="editor" id="tplText" spellcheck="false" style="height:360px"></textarea>
+            <div class="btn-row" style="margin-top:12px">
+              <button class="btn btn-gold" onclick="saveTemplateText()">保存模板</button>
+              <button class="btn" onclick="reloadTemplateText()">恢复当前配置</button>
+              <button class="btn" onclick="applyTemplateText(true)">应用到全部沙盒</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Sandboxie 原始 ini -->
+        <div id="tplSbieIniPane" style="display:none">
+          <div class="card">
+            <div class="card-head">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 4h16v16H4z"/><path d="M8 9h8M8 13h8M8 17h5"/></svg>
+              <h3>Sandboxie 原始配置</h3>
+            </div>
+            <div class="tpl-file">配置文件：<code>Sandboxie.ini</code> <span style="color:var(--fg-3)">|</span> <code id="sbieIniPath">C:\Windows\Sandboxie.ini</code></div>
+            <textarea class="editor" id="sbieIniEditor" spellcheck="false" style="height:380px"></textarea>
+            <div class="btn-row" style="margin-top:12px">
+              <button class="btn btn-gold" onclick="saveSbieIni()">保存并重载</button>
+              <button class="btn" onclick="loadSbieIni()">重新读取</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 资源监控 -->
+      <section class="page" id="page-monitor">
+        <div class="card">
+          <div class="card-head">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 3v18h18"/><path d="m7 15 4-5 3 3 5-7"/></svg>
+            <h3>资源总览</h3>
+          </div>
+          <div class="mon-summary" id="monSummary"></div>
+        </div>
+        <div id="monCards"></div>
+      </section>
+
+      <!-- 配置与日志 -->
+      <section class="page" id="page-config">
+        <div class="card">
+          <div class="card-head">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+            <h3>安装与路径</h3>
+            <span class="hint">选择或修改路径后自动保存</span>
+          </div>
+          <div class="path-row">
+            <span class="path-label">Sandboxie 目录</span>
+            <input type="text" id="sbieDir" placeholder="Sandboxie 安装目录" onchange="savePaths(true)">
+            <button class="btn btn-sm" onclick="pickDir('sbie')">浏览…</button>
+          </div>
+          <div class="path-row">
+            <span class="path-label">游戏安装目录</span>
+            <input type="text" id="gameDir" placeholder="游戏安装目录" onchange="savePaths(true)">
+            <button class="btn btn-sm" onclick="pickDir('game')">浏览…</button>
+          </div>
+          <div class="path-row">
+            <span class="path-label">沙盒数据目录</span>
+            <input type="text" id="sandboxDir" placeholder="沙盒数据根目录（自动写入 Sandboxie.ini，避免占用 C 盘）" onchange="savePaths(true)">
+            <button class="btn btn-sm" onclick="pickDir('sandbox')">浏览…</button>
+          </div>
+          <div class="btn-row" style="margin-top:4px">
+            <button class="btn" onclick="openPath('sbie')">打开 Sandboxie 目录</button>
+            <button class="btn" onclick="openPath('game')">打开游戏目录</button>
+            <button class="btn" onclick="openPath('sandbox')">打开沙盒数据目录</button>
+            <button class="btn" onclick="openToolDir()">打开工具目录</button>
+          </div>
+          <div class="link-toggles">
+            <label class="check-row" for="autoStartSbie" title="打开本工具 3 秒后若 Sandboxie-Plus 未运行，自动启动它">
+              <span class="check-text"><span>启动工具时自动带起沙盒</span></span>
+              <input type="checkbox" id="autoStartSbie" onchange="savePaths(true)">
+            </label>
+            <label class="check-row" for="autoStopSbie" title="关闭本工具 3 秒后自动终止全部沙盒进程并退出 Sandboxie-Plus">
+              <span class="check-text"><span>关闭工具时自动关闭沙盒</span></span>
+              <input type="checkbox" id="autoStopSbie" onchange="savePaths(true)">
+            </label>
+          </div>
+          <div class="env-chips" id="envItems"></div>
+        </div>
+
+        <div class="grid2">
+          <div class="card">
+            <div class="card-head">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 4h16v16H4z"/><path d="M8 9h8M8 13h8"/></svg>
+              <h3>配置摘要</h3>
+            </div>
+            <table class="kv-table" id="cfgSummary"></table>
+          </div>
+          <div class="card">
+            <div class="card-head">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+              <h3>操作日志</h3>
+              <span class="hint">
+                <button class="btn btn-sm btn-ghost" onclick="clearLog()">清空</button>
+                <button class="btn btn-sm" onclick="exportLog()">导出</button>
+              </span>
+            </div>
+            <div class="logbox" id="logBox"></div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- 右侧操作栏 -->
+    <aside class="action-panel">
+      <div class="ap-label"><span>快捷操作</span></div>
+      <button class="btn btn-gold btn-block btn-lg" onclick="launchAll()">
+        <svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+        <span>一键启动</span>
+      </button>
+      <label class="check-row" for="guardCheck" title="检测到游戏登录就绪后自动关闭对应沙盒的启动器窗口">
+        <span class="check-text">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          <span>自动关闭启动器</span>
+        </span>
+        <input type="checkbox" id="guardCheck" onchange="toggleGuard(this.checked)">
+      </label>
+      <button class="btn btn-block" onclick="openCreateModal()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
+        <span>新建沙盒</span>
+      </button>
+      <div class="btn-row" style="margin-top:8px">
+        <button class="btn btn-sm" id="btnEditSel" style="flex:1" onclick="editSelected()" title="请先选中 1 个沙盒" disabled>修改沙盒</button>
+        <button class="btn btn-sm btn-danger" id="btnDelSel" style="flex:1" onclick="deleteSelected()" title="请先选中沙盒" disabled>删除沙盒</button>
+      </div>
+      <div class="btn-row" style="margin-top:8px">
+        <button class="btn btn-sm" id="btnLaunchSel" style="flex:1" onclick="launchSelected()" title="请先选中沙盒" disabled>启动选中</button>
+        <button class="btn btn-sm btn-danger" style="flex:1" onclick="stopAll()">终止全部</button>
+      </div>
+      <div class="ap-spacer"></div>
+      <div class="ap-divider"></div>
+      <div class="ap-label"><span>运行状态</span></div>
+      <div class="stat-grid">
+        <div class="stat-cell accent"><div class="lab">沙盒总数</div><div class="num" id="statBoxes">0</div></div>
+        <div class="stat-cell live"><div class="lab">运行中</div><div class="num" id="statRunning">0</div></div>
+        <div class="stat-cell"><div class="lab">CPU</div><div class="num" id="statCpu">0%</div></div>
+        <div class="stat-cell"><div class="lab">RAM</div><div class="num" id="statRam">0%</div></div>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<!-- 弹窗 -->
+<div class="modal-mask" id="modalMask" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+  <div class="modal">
+    <div class="modal-head"><h3 id="modalTitle">标题</h3><button class="x" onclick="closeModal()" aria-label="关闭">×</button></div>
+    <div class="modal-body" id="modalBody"></div>
+    <div class="modal-foot" id="modalFoot"></div>
+  </div>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script type="module">
+// ================== 运行环境适配：WebView2 桥接 / 浏览器预览 mock ==================
+let invoke;
+if (window.chrome && window.chrome.webview) {
+  const pending = new Map(); let seq = 0;
+  window.chrome.webview.addEventListener('message', ev => {
+    let msg = ev.data;
+    if (typeof msg === 'string') { try { msg = JSON.parse(msg); } catch(e) { return; } }
+    const p = pending.get(msg && msg.id);
+    if (!p) return;
+    pending.delete(msg.id);
+    if (msg.ok) p.resolve(msg.result);
+    else p.reject(new Error(msg.error || '未知错误'));
+  });
+  invoke = (cmd, args) => new Promise((resolve, reject) => {
+    const id = ++seq;
+    const timer = setTimeout(() => {
+      if (pending.delete(id)) reject(new Error('操作超时，请稍后重试'));
+    }, 30000);
+    pending.set(id, {
+      resolve: v => { clearTimeout(timer); resolve(v); },
+      reject: e => { clearTimeout(timer); reject(e); }
+    });
+    window.chrome.webview.postMessage(JSON.stringify({id, cmd, args: args || {}}));
+  });
+} else {
+  let mockBoxes = [
+    {name:'JX3_1', desc:'JX3 多开沙盒', status:'运行中'},
+    {name:'JX3_2', desc:'JX3 多开沙盒', status:'已停止'}
+  ];
+  const MOCK = {
+    list_boxes: () => mockBoxes.map(b => ({name:b.name, desc:b.desc, status:b.status})),
+    create_box: ({name, desc}) => { mockBoxes.push({name, desc: desc||'JX3 多开沙盒', status:'已停止'}); return name; },
+    update_box: ({name, newName, desc}) => { const b=mockBoxes.find(x=>x.name===name); if(b){ if(newName) b.name=newName; if(desc!==undefined) b.desc=desc; } return true; },
+    delete_box: ({name}) => { mockBoxes = mockBoxes.filter(x=>x.name!==name); return true; },
+    launch_box: () => null,
+    launch_all: () => mockBoxes.map(b=>b.name),
+    stop_all: () => null,
+    toggle_guard: () => null,
+    get_template: () => ({
+      read_paths:[
+        '{GAME_ROOT}\\Game\\JX3_WJ\\bin\\vk_mb\\bin64_m\\*',
+        '{GAME_ROOT}\\Game\\JX3_WJ\\Pakv4\\*',
+        '{GAME_ROOT}\\Game\\JX3_WJ\\GameInfo.dat'
+      ],
+      dont_copy_paths:['{GAME_ROOT}\\Game\\JX3_WJ\\bin\\vk_mb\\zsCache\\*'],
+      copy_always_paths:[
+        '{GAME_ROOT}\\Game\\JX3_WJ\\bin\\vk_mb\\cache\\mb_engine\\*',
+        '{GAME_ROOT}\\Game\\JX3_WJ\\bin\\vk_mb\\temp\\*',
+        '{GAME_ROOT}\\SeasunGame_*\\Cache\\WebCacheEx\\*'
+      ],
+      write_paths:[],
+      copy_limit_kb:1024, box_name_title:'y', box_prefix:'JX3_'
+    }),
+    save_template: () => null,
+    read_template_file: () => null,
+    write_template_file: () => null,
+    apply_template: ({boxes}) => boxes || mockBoxes.map(b=>b.name),
+    monitor: () => mockBoxes.map((b,i)=>({
+      box: b.name,
+      pid: b.status==='运行中' ? String(22000+i*800) : '',
+      title: b.status==='运行中' ? `[#] [${b.name}] 剑网3无界 - 九天 @ 电信区 [#]` : '',
+      status: b.status,
+      login: b.status==='运行中' ? '已登录' : '—',
+      cpu: b.status==='运行中' ? +(8.4 + i*3.1).toFixed(1) : 0,
+      mem_mb: b.status==='运行中' ? 3890 + i*120 : 0,
+      vram_mb: b.status==='运行中' ? 1240 + i*80 : 0,
+      gpu: b.status==='运行中' ? 32 + i*5 : 0,
+      disk_mb: 543.2,
+      threads: b.status==='运行中' ? 46 + i : 0,
+      uptime_sec: b.status==='运行中' ? 3725 + i*600 : 0
+    })),
+    sys_stats: () => ({cpu: 12, ram: 38}),
+    get_settings: () => ({sbie_dir:'D:\\Sandboxie-Plus', game_root:'D:\\SeasunGame'}),
+    check_env: () => ({ok:true, items:[
+      {name:'SbieIni.exe', path:'D:\\Sandboxie-Plus\\SbieIni.exe', ok:true},
+      {name:'Start.exe', path:'D:\\Sandboxie-Plus\\Start.exe', ok:true},
+      {name:'SandMan.exe', path:'D:\\Sandboxie-Plus\\SandMan.exe', ok:true},
+      {name:'SeasunGame.exe', path:'D:\\SeasunGame\\SeasunGame.exe', ok:true}
+    ]}),
+    get_summary: () => ({
+      ini_path:'C:\\Windows\\Sandboxie.ini',
+      config_path:'D:\\Tools\\GeWuGu\\config.json',
+      settings_path:'D:\\Tools\\GeWuGu\\settings.json',
+      sandbox_root:'D:\\Sandboxie-Plus\\sandbox',
+      boxes: mockBoxes.length,
+      rules:{read:3, dont_copy:1, copy_always:3, write:0}
+    }),
+    pick_directory: () => null,
+    save_paths: () => null,
+    copy_text: () => null,
+    read_config_file: () => JSON.stringify({
+      read_paths:['{GAME_ROOT}\\Game\\JX3_WJ\\bin\\vk_mb\\bin64_m\\*'],
+      dont_copy_paths:['{GAME_ROOT}\\Game\\JX3_WJ\\bin\\vk_mb\\zsCache\\*']
+    }, null, 2),
+    write_config_file: () => null,
+    open_tool_dir: () => null,
+    open_path: () => null
+  };
+  invoke = async (cmd, args) => MOCK[cmd] ? MOCK[cmd](args||{}) : null;
+}
+
+// ================== 全局状态 ==================
+let selectedBoxes = [];
+let tplConfig = null;
+let monitorRows = [];
+let boxNames = [];
+let boxCache = [];
+let currentSettings = { sbie_dir: 'D:\\Sandboxie-Plus', game_root: 'D:\\SeasunGame', sandbox_root: 'D:\\Sandboxie-Plus\\sandbox', onboarded: true };
+let onboardChecked = false;
+let cfgLoadedOnce = false;
+
+const BORDER_PALETTE = [
+  ['#FF8C00','琥珀橙'],
+  ['#1E90FF','天蓝'],
+  ['#32CD32','翡翠绿'],
+  ['#9370DB','紫罗兰'],
+  ['#FF1493','绯红'],
+  ['#FFD700','鎏金']
+];
+function pureHex(c){
+  const m = String(c||'').match(/#[0-9a-fA-F]{6}/);
+  return m ? m[0].toUpperCase() : '#FF8C00';
+}
+
+const RULE_META = {
+  read_paths:['ReadFilePath','只读直通，静态资源零复制'],
+  dont_copy_paths:['DontCopy','禁止迁移，大缓存共享零复制'],
+  copy_always_paths:['CopyAlways','强制复制，每盒独立写入不弹提示'],
+  write_paths:['WriteFilePath','隐藏真实文件，配置文件慎用']
+};
+
+// ================== 工具函数 ==================
+function esc(s){
+  return String(s ?? '').replace(/[&<>"']/g, c => ({
+    '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+  }[c]));
+}
+function errMsg(e){
+  if (!e) return '未知错误';
+  return String(e.message || e).replace(/^Error:\s*/i, '');
+}
+window.addEventListener('unhandledrejection', ev => {
+  const m = errMsg(ev.reason);
+  log('未捕获异常: ' + m, 'err');
+  toast('操作失败: ' + m);
+});
+window.addEventListener('error', ev => {
+  if (ev.message) log('界面异常: ' + ev.message, 'err');
+});
+function toast(msg){
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  clearTimeout(t._timer); t._timer = setTimeout(() => t.classList.remove('show'), 2400);
+}
+function log(msg, level){
+  const box = document.getElementById('logBox');
+  if(!box) return;
+  const now = new Date().toTimeString().slice(0,8);
+  const cls = level==='ok'?'l-ok':level==='warn'?'l-warn':level==='err'?'l-err':'';
+  box.insertAdjacentHTML('beforeend', `<div class="${cls}"><span class="t">[${now}]</span>${esc(msg)}</div>`);
+  box.scrollTop = box.scrollHeight;
+}
+function clearLog(){ const b=document.getElementById('logBox'); if(b) b.innerHTML=''; }
+function exportLog(){
+  const b=document.getElementById('logBox'); if(!b) return;
+  const blob = new Blob([b.innerText], {type:'text/plain'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'gewugu-log-' + Date.now() + '.txt';
+  a.click();
+  toast('日志已导出');
+}
+function updateSbieBadge(info){
+  if (!info) return;
+  const dot = document.getElementById('envDot');
+  const txt = document.getElementById('envText');
+  if (!dot || !txt) return;
+  if (info.sbie_installed === false) {
+    dot.className = 'dot bad';
+    txt.textContent = 'Sandboxie 未安装';
+  } else if (info.sandman_running || info.sbie_svc_running) {
+    dot.className = 'dot ok';
+    txt.textContent = 'Sandboxie 就绪';
+  } else {
+    dot.className = 'dot warn';
+    txt.textContent = 'Sandboxie 未启动';
+  }
+}
+function updateSelPill(){
+  const pill = document.getElementById('selCountPill');
+  if (pill) {
+    if (selectedBoxes.length > 0) {
+      pill.textContent = `已选 ${selectedBoxes.length} 个`;
+      pill.style.display = '';
+    } else {
+      pill.style.display = 'none';
+    }
+  }
+  const btnEdit = document.getElementById('btnEditSel');
+  const btnDel = document.getElementById('btnDelSel');
+  const btnLaunch = document.getElementById('btnLaunchSel');
+  if (btnEdit) {
+    btnEdit.disabled = selectedBoxes.length !== 1;
+    btnEdit.title = selectedBoxes.length === 1 ? `修改 ${selectedBoxes[0]}` : '请选中 1 个沙盒进行修改';
+  }
+  if (btnDel) {
+    btnDel.disabled = selectedBoxes.length === 0;
+    btnDel.title = selectedBoxes.length ? `删除选中的 ${selectedBoxes.length} 个沙盒` : '请先选中沙盒';
+  }
+  if (btnLaunch) {
+    btnLaunch.disabled = selectedBoxes.length === 0;
+    btnLaunch.title = selectedBoxes.length ? `启动选中的 ${selectedBoxes.length} 个沙盒` : '请先选中沙盒';
+  }
+}
+
+// ================== 窗口原生标题栏控制 ==================
+const titlebarEl = document.querySelector('.titlebar');
+if (titlebarEl) {
+  titlebarEl.addEventListener('mousedown', e => {
+    if (e.button !== 0) return;
+    if (e.target.closest('button, input, a, .win-controls')) return;
+    invoke('window_drag').catch(() => {});
+  });
+  titlebarEl.addEventListener('dblclick', e => {
+    if (e.target.closest('button, input, a, .win-controls')) return;
+    winMaximize();
+  });
+}
+async function toggleTopMost(){
+  try {
+    const pinned = await invoke('window_toggle_topmost');
+    const btn = document.getElementById('btnPinWin');
+    if (btn) {
+      btn.classList.toggle('pinned', !!pinned);
+      btn.title = pinned ? '取消置顶' : '窗口置顶';
+    }
+    toast(pinned ? '窗口已置顶' : '已取消置顶');
+  } catch(_){}
+}
+function winMinimize(){ invoke('window_minimize').catch(() => {}); }
+function winMaximize(){ invoke('window_maximize').catch(() => {}); }
+function winClose(){ invoke('window_close').catch(() => {}); }
+
+// ================== 标签切换 ==================
+document.getElementById('tabs').addEventListener('click', e => {
+  const tab = e.target.closest('.tab');
+  if (!tab) return;
+  document.querySelectorAll('.tab').forEach(t => {
+    t.classList.remove('active');
+    t.setAttribute('aria-selected', 'false');
+  });
+  tab.classList.add('active');
+  tab.setAttribute('aria-selected', 'true');
+  const page = tab.dataset.tab;
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.getElementById('page-' + page).classList.add('active');
+  if (page === 'monitor') { refreshMonitor(); restartMonitorLoop(); }
+  else { restartMonitorLoop(); }
+  if (page === 'template') loadTemplate();
+  if (page === 'sandbox') refreshBoxes();
+});
+
+// 模板管理子标签
+document.getElementById('tplSubtabs').addEventListener('click', e => {
+  const b = e.target.closest('.subtab');
+  if (!b) return;
+  document.querySelectorAll('.subtab').forEach(x => x.classList.remove('active'));
+  b.classList.add('active');
+  const sub = b.dataset.sub;
+  document.getElementById('tplRulesPane').style.display = sub === 'rules' ? '' : 'none';
+  document.getElementById('tplEditorPane').style.display = sub === 'editor' ? '' : 'none';
+  document.getElementById('tplSbieIniPane').style.display = sub === 'sbie_ini' ? '' : 'none';
+  if (sub === 'editor') populateTplEditor();
+  if (sub === 'sbie_ini') loadSbieIni(true);
+});
+
+// ================== 弹窗 ==================
+let _confirmCb = null;
+let _enterCb = null;
+function openModal(title, bodyHtml, footHtml, onEnter){
+  document.getElementById('modalTitle').textContent = title;
+  document.getElementById('modalBody').innerHTML = bodyHtml;
+  document.getElementById('modalFoot').innerHTML = footHtml;
+  document.getElementById('modalMask').classList.add('show');
+  _enterCb = onEnter || null;
+  const firstInput = document.querySelector('#modalBody input');
+  if (firstInput) setTimeout(() => { firstInput.focus(); firstInput.select(); }, 20);
+}
+function closeModal(){
+  const wasOnboarding = window._inOnboarding;
+  window._inOnboarding = false;
+  document.getElementById('modalMask').classList.remove('show');
+  _confirmCb = null;
+  _enterCb = null;
+  if (wasOnboarding) {
+    invoke('save_paths', {onboarded: true}).catch(() => {});
+  }
+}
+document.getElementById('modalMask').addEventListener('click', e => { if(e.target===e.currentTarget) closeModal(); });
+document.addEventListener('keydown', e => {
+  const mask = document.getElementById('modalMask');
+  if (!mask.classList.contains('show')) return;
+  if (e.key === 'Escape') closeModal();
+  else if (e.key === 'Enter' && _enterCb && e.target.tagName !== 'TEXTAREA') { e.preventDefault(); _enterCb(); }
+});
+
+function showConfirm(title, messageHtml, onYes, yesText, danger){
+  _confirmCb = onYes;
+  const btnCls = danger ? 'btn btn-danger' : 'btn btn-gold';
+  openModal(title,
+    `<div style="font-size:13px;color:var(--fg-2);line-height:1.7">${messageHtml}</div>`,
+    `<button class="btn" onclick="closeModal()">取消</button><button class="${btnCls}" onclick="confirmYes()">${esc(yesText||'确认')}</button>`,
+    confirmYes);
+}
+function confirmYes(){
+  const cb = _confirmCb; _confirmCb = null;
+  closeModal();
+  if (cb) cb();
+}
+
+function nextBoxName(){
+  const prefix = (tplConfig && tplConfig.box_prefix) || 'JX3_';
+  const used = new Set(boxNames);
+  let i = 1;
+  while (used.has(prefix + i)) i++;
+  return prefix + i;
+}
+function nextDefaultColor(){
+  const cnt = boxCache.filter(b => b.name !== 'DefaultBox').length;
+  return BORDER_PALETTE[cnt % BORDER_PALETTE.length][0];
+}
+function borderModeOf(c){
+  const s = String(c||'').toLowerCase();
+  if (s.endsWith(',off')) return 'off';
+  if (s.endsWith(',ttl')) return 'ttl';
+  return s ? 'full' : 'ttl';
+}
+function renderBoxFormHtml(opts){
+  const isEdit = !!opts.isEdit;
+  const hex = pureHex(opts.border_color || nextDefaultColor());
+  const bmode = borderModeOf(opts.border_color);
+  const bnt = opts.box_name_title || '';
+  const swatches = BORDER_PALETTE.map(([c, label]) =>
+    `<button type="button" class="swatch ${hex===c?'active':''}" data-hex="${c}" style="background:${c}" title="${label}" onclick="pickSwatch('${c}')"></button>`
+  ).join('');
+  const joinLines = a => Array.isArray(a) ? a.join('\n') : '';
+  return `
+    <div class="modal-tabs" id="bfTabs">
+      <button type="button" class="modal-tab active" data-pane="basic" onclick="switchBoxTab('basic')">基础设置</button>
+      <button type="button" class="modal-tab" data-pane="perms" onclick="switchBoxTab('perms')">限制与权限</button>
+      <button type="button" class="modal-tab" data-pane="paths" onclick="switchBoxTab('paths')">存储与路径</button>
+    </div>
+
+    <!-- Tab 1: 基础设置 -->
+    <div class="modal-pane active" id="bfPane-basic">
+      ${isEdit
+        ? `<div class="field"><label for="bfName">沙盒名称</label><input type="text" id="bfName" value="${esc(opts.name||'')}" placeholder="例如 JX3_1" oninput="updateBoxDiskLoc()"></div>`
+        : `<div class="form-row2">
+             <div class="field"><label for="bfName">沙盒名称 / 前缀</label><input type="text" id="bfName" value="${esc(opts.name||nextBoxName())}" placeholder="例如 JX3_3" oninput="updateBatchHint();updateBoxDiskLoc()"></div>
+             <div class="field"><label for="bfCount">创建数量</label><input type="number" id="bfCount" value="1" min="1" max="10" oninput="updateBatchHint()"></div>
+           </div>
+           <div class="field-hint" id="bfBatchHint" style="margin:-8px 0 12px;display:none"></div>`
+      }
+      <div class="disk-loc">
+        <span>磁盘位置</span>
+        <code id="bfDiskLoc">${esc(computeBoxDiskPath(opts.name || nextBoxName(), opts.file_root_path || ''))}</code>
+      </div>
+      <div class="field">
+        <label for="bfDesc">说明 / 角色备注</label>
+        <input type="text" id="bfDesc" value="${esc(opts.desc ?? (isEdit ? '' : 'JX3 多开沙盒'))}" placeholder="例如：大号 · 九天 / 小号 · 奶花">
+      </div>
+      <div class="field">
+        <label>窗口边框颜色与样式</label>
+        <div class="border-row">
+          <div class="swatch-row" id="bfSwatches">
+            ${swatches}
+            <label class="swatch-custom"><span>自定义</span><input type="color" id="bfColor" value="${hex}" oninput="syncColorPicker(this.value)"></label>
+          </div>
+          <select id="bfBorderMode" title="边框显示方式">
+            <option value="ttl" ${bmode==='ttl'?'selected':''}>仅标题栏</option>
+            <option value="full" ${bmode==='full'?'selected':''}>完整边框</option>
+            <option value="off" ${bmode==='off'?'selected':''}>隐藏边框</option>
+          </select>
+        </div>
+      </div>
+      <div class="field">
+        <label for="bfTitle">窗口标题标识（BoxNameTitle）</label>
+        <select id="bfTitle">
+          <option value="" ${bnt===''?'selected':''}>跟随模板（默认）</option>
+          <option value="y" ${bnt==='y'?'selected':''}>显示沙盒名（[JX3_1] 游戏标题）</option>
+          <option value="n" ${bnt==='n'?'selected':''}>仅显示 [#] 标记</option>
+          <option value="-" ${bnt==='-'?'selected':''}>不修改窗口标题</option>
+        </select>
+      </div>
+      <div class="field" style="margin-bottom:0">
+        <label for="bfProg">自定义启动程序（留空则跟随模板）</label>
+        <div class="inline">
+          <input type="text" id="bfProg" value="${esc(opts.start_program||'')}" placeholder="例如 {GAME_ROOT}\\SeasunGame.exe">
+          <button type="button" class="btn btn-sm" onclick="pickBoxProgram()">浏览…</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tab 2: 限制与权限 -->
+    <div class="modal-pane" id="bfPane-perms">
+      <div class="perm-grid">
+        <label class="perm-item">
+          <input type="checkbox" id="bfCopySilent" ${opts.copy_limit_silent?'checked':''}>
+          <div><div class="p-title">迁移超限静默拦截</div><div class="p-sub">超过 CopyLimitKb 时不弹 SBIE2102 提示</div></div>
+        </label>
+        <label class="perm-item">
+          <input type="checkbox" id="bfDropAdmin" ${opts.drop_admin?'checked':''}>
+          <div><div class="p-title">限制管理员权限</div><div class="p-sub">DropAdminRights，降权运行更安全</div></div>
+        </label>
+        <label class="perm-item">
+          <input type="checkbox" id="bfFakeAdmin" ${opts.fake_admin?'checked':''}>
+          <div><div class="p-title">伪装管理员权限</div><div class="p-sub">FakeAdminRights，兼容需要提权的程序</div></div>
+        </label>
+        <label class="perm-item">
+          <input type="checkbox" id="bfBlockInternet" ${opts.block_internet?'checked':''}>
+          <div><div class="p-title">禁止联网</div><div class="p-sub">屏蔽 InternetAccessDevices 网络访问</div></div>
+        </label>
+        <label class="perm-item">
+          <input type="checkbox" id="bfBlockNetFiles" ${opts.block_net_files?'checked':''}>
+          <div><div class="p-title">阻止局域网共享</div><div class="p-sub">BlockNetworkFiles，隔离内网共享文件</div></div>
+        </label>
+        <label class="perm-item">
+          <input type="checkbox" id="bfBlockCapture" ${opts.block_capture?'checked':''}>
+          <div><div class="p-title">阻止截屏与录屏</div><div class="p-sub">BlockScreenCapture，防止沙盒内抓屏</div></div>
+        </label>
+        <label class="perm-item">
+          <input type="checkbox" id="bfAutoDel" ${opts.auto_delete?'checked':''}>
+          <div><div class="p-title">退出后自动清空</div><div class="p-sub">AutoDelete，关闭进程后清理沙盒数据</div></div>
+        </label>
+        <label class="perm-item">
+          <input type="checkbox" id="bfNeverDel" ${opts.never_delete?'checked':''}>
+          <div><div class="p-title">禁止删除保护</div><div class="p-sub">NeverDelete，防止在 Sandboxie 中误清</div></div>
+        </label>
+      </div>
+    </div>
+
+    <!-- Tab 3: 存储与路径 -->
+    <div class="modal-pane" id="bfPane-paths">
+      <div class="sub-pills" id="bfPathSubtabs">
+        <button type="button" class="sub-pill active" data-sub="dirs" onclick="switchBoxPathSub('dirs')">路径与目录</button>
+        <button type="button" class="sub-pill" data-sub="ini" onclick="switchBoxPathSub('ini')">配置文件 (INI)</button>
+      </div>
+
+      <!-- 子分页 1：路径与目录 -->
+      <div class="sub-pane active" id="bfPathSub-dirs">
+        <div class="field">
+          <label for="bfFileRoot">独立沙盒数据目录（FileRootPath，留空继承全局）</label>
+          <div class="inline">
+            <input type="text" id="bfFileRoot" value="${esc(opts.file_root_path||'')}" placeholder="留空则使用全局沙盒数据目录" oninput="updateBoxDiskLoc()">
+            <button type="button" class="btn btn-sm" onclick="pickBoxFileRoot()">浏览…</button>
+          </div>
+        </div>
+        <div class="field">
+          <label for="bfCopyLimit">独立迁移阈值 CopyLimitKb（0 = 跟随模板）</label>
+          <input type="number" id="bfCopyLimit" value="${opts.copy_limit_kb||0}" min="0">
+        </div>
+        <div class="field">
+          <label for="bfOpenPaths">额外直接访问路径 OpenFilePath（每行一条，直接读写宿主）</label>
+          <textarea class="mini-area" id="bfOpenPaths" spellcheck="false" placeholder="例如 D:\\Downloads\\*">${esc(joinLines(opts.extra_open_paths))}</textarea>
+        </div>
+        <div class="field">
+          <label for="bfReadPaths">额外只读直通路径 ReadFilePath（每行一条）</label>
+          <textarea class="mini-area" id="bfReadPaths" spellcheck="false" placeholder="例如 {GAME_ROOT}\\Pakv4\\*">${esc(joinLines(opts.extra_read_paths))}</textarea>
+        </div>
+        <div class="field" style="margin-bottom:0">
+          <label for="bfClosedPaths">额外禁止访问路径 ClosedFilePath（每行一条）</label>
+          <textarea class="mini-area" id="bfClosedPaths" spellcheck="false" placeholder="例如 C:\\Users\\*\\Documents\\*">${esc(joinLines(opts.extra_closed_paths))}</textarea>
+        </div>
+      </div>
+
+      <!-- 子分页 2：配置文件 (INI) -->
+      <div class="sub-pane" id="bfPathSub-ini">
+        <div class="tpl-file" style="margin-bottom:10px;padding:7px 10px;font-size:11.5px">
+          文件：<code>Sandboxie.ini</code> <span style="color:var(--fg-3)">|</span> <code id="bfBoxIniPath">C:\\Windows\\Sandboxie.ini</code> <span style="color:var(--fg-3)">·</span> <code id="bfBoxIniSec">[${esc(opts.name||nextBoxName())}]</code>
+        </div>
+        <textarea class="mini-area" id="bfBoxIni" spellcheck="false" style="height:268px" oninput="window._boxIniDirty=true" placeholder="正在加载配置节…"></textarea>
+        <div class="btn-row" style="margin-top:10px">
+          ${isEdit
+            ? `<button type="button" class="btn btn-sm btn-gold" id="btnSaveBoxIni">保存配置节</button>
+               <button type="button" class="btn btn-sm" id="btnLoadBoxIni">重新读取</button>`
+            : `<button type="button" class="btn btn-sm" onclick="refreshCreateIniPreview()">按当前表单重新生成</button>
+               <span style="font-size:11.5px;color:var(--fg-3)">修改后点右下「创建」将按此配置写入</span>`
+          }
+        </div>
+      </div>
+    </div>`;
+}
+function switchBoxTab(pane){
+  document.querySelectorAll('#bfTabs .modal-tab').forEach(b => b.classList.toggle('active', b.dataset.pane === pane));
+  document.querySelectorAll('.modal-pane').forEach(p => p.classList.toggle('active', p.id === 'bfPane-' + pane));
+}
+function switchBoxPathSub(sub){
+  document.querySelectorAll('#bfPathSubtabs .sub-pill').forEach(b => b.classList.toggle('active', b.dataset.sub === sub));
+  document.querySelectorAll('.sub-pane').forEach(p => p.classList.toggle('active', p.id === 'bfPathSub-' + sub));
+  if (sub === 'ini' && window._boxModalMode === 'create' && !window._boxIniDirty) {
+    refreshCreateIniPreview();
+  }
+}
+function buildPreviewBoxIni(){
+  const f = collectBoxForm();
+  const bn = f.name || nextBoxName();
+  const secEl = document.getElementById('bfBoxIniSec');
+  if (secEl) secEl.textContent = `[${bn}]`;
+  const tpl = tplConfig || {};
+  const L = [`[${bn}]`, 'Enabled=y', `ConfigLevel=${tpl.config_level || 10}`];
+  const bnt = f.box_name_title || tpl.box_name_title || 'y';
+  if (bnt) L.push('BoxNameTitle=' + bnt);
+  if (f.border_color) L.push('BorderColor=' + f.border_color);
+  (tpl.recover_folders || ['%Desktop%','%Personal%']).forEach(x => L.push('RecoverFolder=' + x));
+  (tpl.templates || ['AutoRecoverIgnore','LingerPrograms','BlockPorts']).forEach(x => L.push('Template=' + x));
+  (tpl.read_paths || []).forEach(x => L.push('ReadFilePath=' + x));
+  (tpl.dont_copy_paths || []).forEach(x => L.push('DontCopy=' + x));
+  (tpl.copy_always_paths || []).forEach(x => L.push('CopyAlways=' + x));
+  (tpl.write_paths || []).forEach(x => L.push('WriteFilePath=' + x));
+  const cl = f.copy_limit_kb > 0 ? f.copy_limit_kb : (tpl.copy_limit_kb || 1024);
+  if (cl > 0) L.push('CopyLimitKb=' + cl);
+  if (f.file_root_path) L.push('FileRootPath=' + f.file_root_path);
+  if (f.copy_limit_silent) L.push('CopyLimitSilent=y');
+  if (f.drop_admin) L.push('DropAdminRights=y');
+  if (f.fake_admin) L.push('FakeAdminRights=y');
+  if (f.auto_delete) L.push('AutoDelete=y');
+  if (f.never_delete) L.push('NeverDelete=y');
+  if (f.block_internet) L.push('ClosedFilePath=InternetAccessDevices');
+  if (f.block_net_files) L.push('BlockNetworkFiles=y');
+  if (f.block_capture) L.push('BlockScreenCapture=y');
+  (f.extra_open_paths || []).forEach(x => L.push('OpenFilePath=' + x));
+  (f.extra_read_paths || []).forEach(x => L.push('ReadFilePath=' + x));
+  (f.extra_closed_paths || []).forEach(x => L.push('ClosedFilePath=' + x));
+  return L.join('\n') + '\n';
+}
+function refreshCreateIniPreview(){
+  const el = document.getElementById('bfBoxIni');
+  if (!el) return;
+  el.value = buildPreviewBoxIni();
+  window._boxIniDirty = false;
+}
+function computeBoxDiskPath(boxName, customRoot){
+  const cr = String(customRoot || '').trim().replace(/[\\/]+$/, '');
+  if (cr) return cr;
+  const base = String((currentSettings && currentSettings.sandbox_root) || 'D:\\Sandboxie-Plus\\sandbox').replace(/[\\/]+$/, '');
+  const bn = String(boxName || '').trim() || '<沙盒名>';
+  return base + '\\' + bn;
+}
+function updateBoxDiskLoc(){
+  const el = document.getElementById('bfDiskLoc');
+  if (!el) return;
+  const bn = (document.getElementById('bfName') && document.getElementById('bfName').value) || '';
+  const cr = (document.getElementById('bfFileRoot') && document.getElementById('bfFileRoot').value) || '';
+  el.textContent = computeBoxDiskPath(bn, cr);
+}
+async function pickBoxFileRoot(){
+  try {
+    const d = await invoke('pick_directory', {current: document.getElementById('bfFileRoot').value});
+    if (d) { document.getElementById('bfFileRoot').value = d; updateBoxDiskLoc(); }
+  } catch(e){ toast('选择失败: ' + e); }
+}
+function splitNonEmptyLines(v){
+  return String(v||'').split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+}
+function pickSwatch(hex){
+  document.getElementById('bfColor').value = hex;
+  document.querySelectorAll('#bfSwatches .swatch').forEach(b => b.classList.toggle('active', b.dataset.hex === hex));
+}
+function syncColorPicker(hex){
+  const up = hex.toUpperCase();
+  document.querySelectorAll('#bfSwatches .swatch').forEach(b => b.classList.toggle('active', b.dataset.hex === up));
+}
+function updateBatchHint(){
+  const cntEl = document.getElementById('bfCount');
+  const hint = document.getElementById('bfBatchHint');
+  if (!cntEl || !hint) return;
+  const c = Math.max(1, Math.min(10, parseInt(cntEl.value, 10) || 1));
+  if (c > 1) {
+    const raw = (document.getElementById('bfName').value || '').trim();
+    const stem = raw.replace(/\d+$/, '') || ((tplConfig && tplConfig.box_prefix) || 'JX3_');
+    hint.textContent = `将按前缀「${stem}」自动递增创建 ${c} 个沙盒，并依次分配不同边框颜色。`;
+    hint.style.display = '';
+  } else {
+    hint.style.display = 'none';
+  }
+}
+async function pickBoxProgram(){
+  try {
+    const f = await invoke('pick_file', {});
+    if (f) document.getElementById('bfProg').value = f;
+  } catch(e){ toast('选择失败: ' + e); }
+}
+function collectBoxForm(){
+  const hex = document.getElementById('bfColor').value.toUpperCase();
+  const mode = document.getElementById('bfBorderMode').value;
+  const borderColor = mode === 'full' ? hex : (hex + ',' + mode);
+  return {
+    name: document.getElementById('bfName').value.trim(),
+    desc: document.getElementById('bfDesc').value.trim(),
+    border_color: borderColor,
+    box_name_title: document.getElementById('bfTitle').value,
+    start_program: document.getElementById('bfProg').value.trim(),
+    file_root_path: document.getElementById('bfFileRoot').value.trim(),
+    copy_limit_kb: Math.max(0, parseInt(document.getElementById('bfCopyLimit').value, 10) || 0),
+    copy_limit_silent: document.getElementById('bfCopySilent').checked,
+    drop_admin: document.getElementById('bfDropAdmin').checked,
+    fake_admin: document.getElementById('bfFakeAdmin').checked,
+    auto_delete: document.getElementById('bfAutoDel').checked,
+    never_delete: document.getElementById('bfNeverDel').checked,
+    block_internet: document.getElementById('bfBlockInternet').checked,
+    block_net_files: document.getElementById('bfBlockNetFiles').checked,
+    block_capture: document.getElementById('bfBlockCapture').checked,
+    extra_open_paths: splitNonEmptyLines(document.getElementById('bfOpenPaths').value),
+    extra_read_paths: splitNonEmptyLines(document.getElementById('bfReadPaths').value),
+    extra_closed_paths: splitNonEmptyLines(document.getElementById('bfClosedPaths').value)
+  };
+}
+async function openCreateModal(){
+  if (!tplConfig) await loadTemplate();
+  window._boxModalMode = 'create';
+  window._boxIniDirty = false;
+  openModal('新建沙盒',
+    renderBoxFormHtml({isEdit:false}),
+    `<button class="btn" onclick="closeModal()">取消</button><button class="btn btn-gold" onclick="doCreate()">创建</button>`,
+    doCreate);
+  refreshCreateIniPreview();
+}
+async function doCreate(){
+  const f = collectBoxForm();
+  const count = Math.max(1, Math.min(10, parseInt(document.getElementById('bfCount').value, 10) || 1));
+  if(count === 1 && !f.name){ toast('沙盒名称不能为空'); return; }
+  const customIni = (count === 1 && window._boxIniDirty && document.getElementById('bfBoxIni')) ? document.getElementById('bfBoxIni').value : '';
+  try {
+    const res = await invoke('create_box', {...f, count});
+    if (customIni.trim()) {
+      const targets = Array.isArray(res) ? res : [res];
+      for (const bn of targets) {
+        await invoke('write_box_ini', {box: bn, text: customIni});
+      }
+    }
+    closeModal();
+    if (Array.isArray(res)) {
+      log('批量新建: ' + res.join(', '), 'ok');
+      toast(`已创建 ${res.length} 个沙盒`);
+    } else {
+      log('新建: ' + res + (f.desc ? '（' + f.desc + '）' : ''), 'ok');
+      toast('已创建沙盒 ' + res);
+    }
+    refreshAll();
+  } catch(e){ toast('失败: ' + errMsg(e)); log('新建失败: ' + errMsg(e), 'err'); }
+}
+
+function openEditModal(name){
+  window._boxModalMode = 'edit';
+  window._boxIniDirty = false;
+  const box = boxCache.find(x => x.name === name) || {name, desc:''};
+  openModal('修改沙盒 · ' + name,
+    renderBoxFormHtml({...box, isEdit:true}),
+    `<button class="btn" onclick="closeModal()">取消</button><button class="btn btn-gold" id="modalEditSaveBtn">保存并应用</button>`,
+    () => doEdit(name));
+  document.getElementById('modalEditSaveBtn').onclick = () => doEdit(name);
+  const btnSaveIni = document.getElementById('btnSaveBoxIni');
+  const btnLoadIni = document.getElementById('btnLoadBoxIni');
+  if (btnSaveIni) btnSaveIni.onclick = () => saveBoxIniRaw(name);
+  if (btnLoadIni) btnLoadIni.onclick = () => loadBoxIniRaw(name);
+  loadBoxIniRaw(name, true);
+}
+async function loadBoxIniRaw(name, silent){
+  const el = document.getElementById('bfBoxIni');
+  if (!el) return;
+  try {
+    const res = await invoke('read_box_ini', {box: name});
+    if (res && res.path) {
+      const p = document.getElementById('bfBoxIniPath');
+      if (p) p.textContent = res.path;
+    }
+    el.value = (res && res.text) || '';
+    if (!silent) toast('已读取配置节 [' + name + ']');
+  } catch(e){ if (!silent) toast('读取失败: ' + errMsg(e)); }
+}
+async function saveBoxIniRaw(name){
+  const el = document.getElementById('bfBoxIni');
+  if (!el) return;
+  try {
+    const cnt = await invoke('write_box_ini', {box: name, text: el.value});
+    log(`配置节 [${name}] 已写入 Sandboxie.ini（${cnt} 项）`, 'ok');
+    toast(`已保存 [${name}] 到 Sandboxie.ini`);
+    refreshAll();
+  } catch(e){ toast('保存失败: ' + errMsg(e)); log('配置节保存失败: ' + errMsg(e), 'err'); }
+}
+async function doEdit(name){
+  const f = collectBoxForm();
+  if(!f.name){ toast('名称不能为空'); return; }
+  try {
+    await invoke('update_box', { ...f, name, newName: f.name });
+    closeModal();
+    log('修改: ' + (name === f.name ? name : name + ' -> ' + f.name), 'ok');
+    toast('已保存并应用到 Sandboxie');
+    refreshAll();
+  } catch(e){ toast('失败: ' + e); log('修改失败: ' + e, 'err'); }
+}
+
+function syncHeaderCheck(){
+  const el = document.getElementById('thSelectAll');
+  if (!el) return;
+  const selectable = boxNames.filter(n => n !== 'DefaultBox');
+  const allSel = selectable.length > 0 && selectable.every(n => selectedBoxes.includes(n));
+  el.style.background = allSel ? 'var(--gold-hi)' : '';
+  el.style.borderColor = allSel ? 'var(--gold-hi)' : '';
+  const svg = el.querySelector('svg');
+  if (svg) svg.style.opacity = allSel ? '1' : '0';
+}
+function toggleSelectAll(){
+  const selectable = boxNames.filter(n => n !== 'DefaultBox');
+  const allSel = selectable.length > 0 && selectable.every(n => selectedBoxes.includes(n));
+  selectedBoxes = allSel ? [] : selectable.slice();
+  refreshBoxes();
+}
+
+// ================== 沙盒管理 ==================
+async function refreshBoxes(){
+  try {
+    const boxes = await invoke('list_boxes');
+    boxCache = boxes;
+    boxNames = boxes.map(b => b.name);
+    selectedBoxes = selectedBoxes.filter(n => boxNames.includes(n));
+    updateSelPill();
+    syncHeaderCheck();
+
+    const monMap = {};
+    monitorRows.forEach(r => monMap[r.box] = r);
+    const tb = document.getElementById('boxTable');
+    tb.innerHTML = '';
+
+    if (!boxes.length) {
+      tb.innerHTML = `<tr><td colspan="4" class="empty-state">暂无沙盒，点击右侧「新建沙盒」创建第一个多开实例。</td></tr>`;
+      document.getElementById('statBoxes').textContent = '0';
+      return;
+    }
+
+    const checkSvg = `<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="2 6.5 4.8 9.2 10 3"/></svg>`;
+
+    boxes.forEach(b => {
+      const isDefault = b.name === 'DefaultBox';
+      const running = (b.status === '运行中') || (monMap[b.name] && monMap[b.name].pid);
+      const statusText = isDefault ? '系统默认' : (running ? '运行中' : '已停止');
+      const badgeCls = isDefault ? 'badge-off' : (running ? 'badge-ok' : 'badge-off');
+      const tr = document.createElement('tr');
+      if (!isDefault) tr.className = 'selectable' + (selectedBoxes.includes(b.name) ? ' selected' : '');
+
+      const tdName = document.createElement('td');
+      const dotHtml = isDefault ? '' : `<span class="box-color-dot" style="background:${pureHex(b.border_color)}" title="窗口边框颜色"></span>`;
+      tdName.innerHTML = `<div class="box-name-cell"><span class="row-check ${isDefault?'locked':''}">${checkSvg}</span>${dotHtml}<span>${esc(b.name)}</span></div>`;
+
+      const tdStatus = document.createElement('td');
+      tdStatus.innerHTML = `<span class="badge ${badgeCls}">${statusText}</span>`;
+
+      const tdDesc = document.createElement('td');
+      tdDesc.className = 'dim';
+      tdDesc.textContent = b.desc || (isDefault ? '系统默认沙盒，请勿修改' : 'JX3 多开沙盒');
+
+      const tdOps = document.createElement('td');
+      tdOps.className = 'ops';
+      if (isDefault) {
+        tdOps.innerHTML = '<span class="dim">—</span>';
+      } else {
+        const btnDir = document.createElement('button');
+        btnDir.className = 'btn btn-sm';
+        btnDir.textContent = '目录';
+        btnDir.title = '打开沙盒内容目录';
+        btnDir.onclick = ev => { ev.stopPropagation(); openBoxDir(b.name); };
+        tdOps.append(btnDir);
+      }
+
+      tr.append(tdName, tdStatus, tdDesc, tdOps);
+      if (!isDefault) {
+        tr.onclick = () => {
+          if (selectedBoxes.includes(b.name)) selectedBoxes = selectedBoxes.filter(x => x !== b.name);
+          else selectedBoxes.push(b.name);
+          tr.classList.toggle('selected');
+          updateSelPill();
+          syncHeaderCheck();
+        };
+      }
+      tb.appendChild(tr);
+    });
+    document.getElementById('statBoxes').textContent = boxes.filter(b => b.name !== 'DefaultBox').length;
+  } catch(e){ log('ERR list_boxes: ' + e, 'err'); }
+}
+function deleteBox(name){
+  showConfirm('删除沙盒',
+    `<div>确定删除沙盒「<b style="color:var(--fg)">${esc(name)}</b>」的配置？</div>
+     <label class="adv-check" style="margin-top:12px"><input type="checkbox" id="delCleanDir"><span>同时清空沙盒内容目录（释放磁盘空间，不可恢复）</span></label>`,
+    async () => {
+      const clean_dir = !!(document.getElementById('delCleanDir') && document.getElementById('delCleanDir').checked);
+      try {
+        await invoke('delete_box', {name, clean_dir});
+        selectedBoxes = selectedBoxes.filter(x => x !== name);
+        updateSelPill();
+        log('删除: ' + name + (clean_dir ? '（已清空目录）' : ''), 'ok');
+        toast('已删除沙盒 ' + name);
+        refreshAll();
+      } catch(e){ toast('失败: ' + e); log('删除失败: ' + e, 'err'); }
+    }, '删除', true);
+}
+
+function editSelected(){
+  if (selectedBoxes.length === 0) { toast('请先选中 1 个沙盒'); return; }
+  if (selectedBoxes.length > 1) { toast('一次只能修改 1 个沙盒，请只勾选 1 项'); return; }
+  openEditModal(selectedBoxes[0]);
+}
+function deleteSelected(){
+  if (selectedBoxes.length === 0) { toast('请先选中要删除的沙盒'); return; }
+  if (selectedBoxes.length === 1) { deleteBox(selectedBoxes[0]); return; }
+  const targets = selectedBoxes.slice();
+  showConfirm('批量删除沙盒',
+    `<div>确定删除选中的 <b style="color:var(--fg)">${targets.length}</b> 个沙盒（${esc(targets.join('、'))}）的配置？</div>
+     <label class="adv-check" style="margin-top:12px"><input type="checkbox" id="delCleanDir"><span>同时清空沙盒内容目录（释放磁盘空间，不可恢复）</span></label>`,
+    async () => {
+      const clean_dir = !!(document.getElementById('delCleanDir') && document.getElementById('delCleanDir').checked);
+      const okList = [];
+      for (const name of targets) {
+        try {
+          await invoke('delete_box', {name, clean_dir});
+          okList.push(name);
+          log('删除: ' + name + (clean_dir ? '（已清空目录）' : ''), 'ok');
+        } catch(e) {
+          log('删除失败 ' + name + ': ' + errMsg(e), 'err');
+          toast('删除 ' + name + ' 失败: ' + errMsg(e));
+        }
+      }
+      selectedBoxes = selectedBoxes.filter(x => !okList.includes(x));
+      updateSelPill();
+      if (okList.length) toast(`已删除 ${okList.length} 个沙盒`);
+      refreshAll();
+    }, '删除选中', true);
+}
+
+// ================== 快捷操作 ==================
+async function launchOne(box){
+  try {
+    await invoke('launch_box', {box});
+    log('启动: ' + box, 'ok');
+    toast('已启动 ' + box);
+  } catch(e){ toast('启动失败: ' + e); log('启动失败: ' + e, 'err'); }
+}
+async function stopOne(box){
+  try {
+    await invoke('stop_box', {box});
+    log('已停止: ' + box, 'warn');
+    toast('已停止 ' + box);
+    refreshAll();
+  } catch(e){ toast('停止失败: ' + e); log('停止失败: ' + e, 'err'); }
+}
+async function openBoxDir(box){
+  try { await invoke('open_box_dir', {box}); }
+  catch(e){ toast('打开失败: ' + e); }
+}
+async function launchSelected(){
+  if (!selectedBoxes.length){ toast('请先在沙盒管理页选中沙盒'); return; }
+  try {
+    for (const b of selectedBoxes){ await invoke('launch_box', {box:b}); log('启动: ' + b, 'ok'); }
+    toast('已启动 ' + selectedBoxes.length + ' 个沙盒');
+  } catch(e){ toast('启动失败: ' + e); log('启动失败: ' + e, 'err'); }
+}
+async function launchAll(){
+  try {
+    const made = await invoke('launch_all');
+    log('多开启动: ' + made.join(', '), 'ok');
+    toast('已启动 ' + made.length + ' 个沙盒');
+    refreshAll();
+  } catch(e){ toast('启动失败: ' + errMsg(e)); log('启动失败: ' + errMsg(e), 'err'); }
+}
+function stopAll(){
+  showConfirm('终止全部进程', '确定终止所有正在运行的沙盒进程？', async () => {
+    try { await invoke('stop_all'); log('已终止所有进程', 'warn'); toast('已终止全部进程'); refreshAll(); }
+    catch(e){ toast('失败: ' + e); log('终止失败: ' + e, 'err'); }
+  }, '终止全部', true);
+}
+async function toggleGuard(on){
+  try {
+    await invoke('toggle_guard', {enabled:on});
+    log('自动关启动器守护已' + (on ? '开启' : '关闭'), 'ok');
+    toast('守护已' + (on ? '开启' : '关闭'));
+  } catch(e){ toast('失败: ' + e); log('守护切换失败: ' + e, 'err'); }
+}
+
+// ================== 模板管理 ==================
+async function loadTemplate(){
+  try {
+    tplConfig = await invoke('get_template');
+    renderRuleGroups();
+    document.getElementById('copyLimit').value = tplConfig.copy_limit_kb || 1024;
+    document.getElementById('boxTitle').value = tplConfig.box_name_title || 'y';
+    document.getElementById('boxPrefix').value = tplConfig.box_prefix || 'JX3_';
+    if (document.getElementById('tplEditorPane').style.display !== 'none') populateTplEditor();
+  } catch(e){ log('ERR get_template: ' + e, 'err'); }
+}
+function renderRuleGroups(){
+  const box = document.getElementById('ruleGroups');
+  box.innerHTML = '';
+  for (const [key, [tag, desc]] of Object.entries(RULE_META)){
+    const paths = tplConfig[key] || [];
+    const rule = document.createElement('div');
+    rule.className = 'rule-group';
+    const pathsHtml = paths.length
+      ? paths.map((p,i) => `<div class="rule-path"><code>${esc(p)}</code><button class="rule-del" title="移除此规则" onclick="removeRule('${key}', ${i})">×</button></div>`).join('')
+      : '<div class="dim" style="font-size:12px;padding:4px 2px">暂无规则</div>';
+    rule.innerHTML = `
+      <div class="rule-head">
+        <span class="tag">${tag}</span>
+        <span class="desc">${desc}</span>
+        <span class="cnt">${paths.length} 条</span>
+      </div>
+      <div class="rule-body">
+        ${pathsHtml}
+        <div class="inline" style="margin-top:8px">
+          <input type="text" id="add_${key}" placeholder="添加新路径，如 {GAME_ROOT}\\...">
+          <button class="btn btn-sm" onclick="addRule('${key}')">添加</button>
+        </div>
+      </div>`;
+    const inp = rule.querySelector(`#add_${key}`);
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); addRule(key); } });
+    box.appendChild(rule);
+  }
+}
+async function addRule(key){
+  const inp = document.getElementById('add_' + key);
+  const v = inp.value.trim();
+  if (!v) return;
+  tplConfig[key] = (tplConfig[key] || []).concat(v);
+  inp.value = '';
+  renderRuleGroups();
+  await saveTemplate(true);
+}
+async function removeRule(key, idx){
+  if (!tplConfig || !Array.isArray(tplConfig[key])) return;
+  tplConfig[key] = tplConfig[key].filter((_, i) => i !== idx);
+  renderRuleGroups();
+  await saveTemplate(true);
+}
+function collectVisualTemplate(){
+  tplConfig.copy_limit_kb = parseInt(document.getElementById('copyLimit').value, 10) || 1024;
+  tplConfig.box_name_title = document.getElementById('boxTitle').value || 'y';
+  tplConfig.box_prefix = document.getElementById('boxPrefix').value || 'JX3_';
+  return {};
+}
+async function saveTemplate(auto){
+  if (!tplConfig) return;
+  try {
+    collectVisualTemplate();
+    await invoke('save_template', {cfg: tplConfig});
+    log(auto ? '模板已自动保存' : '模板已保存', 'ok');
+    toast(auto ? '模板已自动保存' : '模板已保存');
+    populateTplEditor();
+  } catch(e){ toast('失败: ' + e); log('模板保存失败: ' + e, 'err'); }
+}
+async function applyTemplate(all){
+  if (!all && !selectedBoxes.length) { toast('请先在沙盒管理页选中沙盒'); return; }
+  try {
+    const boxes = all ? null : selectedBoxes;
+    const made = await invoke('apply_template', {boxes});
+    log('模板已应用: ' + made.join(', '), 'ok');
+    toast('已应用到 ' + made.length + ' 个沙盒');
+  } catch(e){ toast('失败: ' + e); log('应用失败: ' + e, 'err'); }
+}
+
+// ===== 模板编辑器（ini 文本） =====
+function buildTemplateText(cfg){
+  const L = [];
+  L.push('; ================================================');
+  L.push('; 剑网三无界 · 多开沙盒模板');
+  L.push('; 保存后写入 config.json；{GAME_ROOT} 代表游戏安装目录');
+  L.push('; ================================================');
+  L.push('[Template]');
+  L.push('ConfigLevel    = 10');
+  L.push('BoxNameTitle   = ' + (cfg.box_name_title || 'y'));
+  L.push('BoxPrefix      = ' + (cfg.box_prefix || 'JX3_'));
+  L.push('CopyLimitKb    = ' + (cfg.copy_limit_kb || 1024));
+  L.push('');
+  L.push('; 只读直通（静态资源零复制）');
+  (cfg.read_paths || []).forEach(p => L.push('ReadFilePath   = ' + p));
+  L.push('');
+  L.push('; 禁止迁移（大缓存共享零复制）');
+  (cfg.dont_copy_paths || []).forEach(p => L.push('DontCopy       = ' + p));
+  L.push('');
+  L.push('; 强制复制（每盒独立写，不弹提示）');
+  (cfg.copy_always_paths || []).forEach(p => L.push('CopyAlways     = ' + p));
+  L.push('');
+  L.push('; 隐藏真实文件（慎用）');
+  (cfg.write_paths || []).forEach(p => L.push('WriteFilePath  = ' + p));
+  return L.join('\n');
+}
+function parseTemplateText(text){
+  const cfg = {read_paths:[], dont_copy_paths:[], copy_always_paths:[], write_paths:[],
+    copy_limit_kb:1024, box_name_title:'y', box_prefix:'JX3_'};
+  text.split(/\r?\n/).forEach(line => {
+    const l = line.trim();
+    if (!l || l.startsWith(';') || l.startsWith('#') || l.startsWith('[')) return;
+    const i = l.indexOf('=');
+    if (i < 0) return;
+    const k = l.slice(0, i).trim().toLowerCase();
+    const v = l.slice(i + 1).trim();
+    if (k === 'readfilepath') cfg.read_paths.push(v);
+    else if (k === 'dontcopy') cfg.dont_copy_paths.push(v);
+    else if (k === 'copyalways') cfg.copy_always_paths.push(v);
+    else if (k === 'writefilepath') cfg.write_paths.push(v);
+    else if (k === 'copylimitkb') cfg.copy_limit_kb = parseInt(v, 10) || 1024;
+    else if (k === 'boxnametitle') cfg.box_name_title = v;
+    else if (k === 'boxprefix') cfg.box_prefix = v;
+  });
+  return cfg;
+}
+async function populateTplEditor(){
+  try {
+    const txt = await invoke('read_template_file');
+    if (typeof txt === 'string' && txt.length) {
+      document.getElementById('tplText').value = txt;
+      return;
+    }
+  } catch(_){}
+  if (tplConfig) document.getElementById('tplText').value = buildTemplateText(tplConfig);
+}
+function reloadTemplateText(){
+  populateTplEditor();
+  toast('已恢复为当前配置');
+}
+function saveTemplateText(){
+  const text = document.getElementById('tplText').value;
+  showConfirm('确认保存模板',
+    '将把编辑器内容写入 <code style="color:var(--gold-hi);font-family:var(--mono)">templates/jx3_template.ini</code> 并同步到 config.json。<br><br>保存后需点击「应用到全部沙盒」才会写入 Sandboxie 配置。确定保存？',
+    async () => {
+      try {
+        const cfg = parseTemplateText(text);
+        await invoke('write_template_file', {text});
+        tplConfig = cfg;
+        renderRuleGroups();
+        document.getElementById('copyLimit').value = cfg.copy_limit_kb;
+        document.getElementById('boxTitle').value = cfg.box_name_title;
+        document.getElementById('boxPrefix').value = cfg.box_prefix;
+        log('模板编辑器内容已保存', 'ok');
+        toast('模板已保存');
+      } catch(e){ toast('失败: ' + e); log('模板保存失败: ' + e, 'err'); }
+    }, '保存');
+}
+function applyTemplateText(){
+  const text = document.getElementById('tplText').value;
+  showConfirm('确认应用到全部沙盒',
+    '将把编辑器中的模板应用到全部 JX3 沙盒（写入 Sandboxie.ini）。确定继续？',
+    async () => {
+      try {
+        const cfg = parseTemplateText(text);
+        await invoke('save_template', {cfg, removed:{}});
+        tplConfig = cfg;
+        populateTplEditor();
+        const made = await invoke('apply_template', {boxes:null});
+        log('模板已应用到全部沙盒: ' + made.join(', '), 'ok');
+        toast('已应用到全部沙盒');
+        renderRuleGroups();
+        document.getElementById('copyLimit').value = cfg.copy_limit_kb;
+        document.getElementById('boxTitle').value = cfg.box_name_title;
+        document.getElementById('boxPrefix').value = cfg.box_prefix;
+      } catch(e){ toast('失败: ' + e); log('应用失败: ' + e, 'err'); }
+    }, '应用');
+}
+
+// ================== 资源监控 ==================
+function fmtSize(mb){
+  if (!mb || mb <= 0) return '0 MB';
+  if (mb >= 1024) return (mb / 1024).toFixed(2) + ' GB';
+  if (mb >= 10) return Math.round(mb) + ' MB';
+  return mb.toFixed(1) + ' MB';
+}
+function fmtUptime(sec){
+  if (!sec) return '—';
+  const h = Math.floor(sec/3600), m = Math.floor(sec%3600/60), s = Math.floor(sec%60);
+  return (h>0 ? h+':' : '') + String(m).padStart(2,'0') + ':' + String(s).padStart(2,'0');
+}
+function metricHtml(label, val, pct, hot, pctText){
+  const right = pctText !== undefined && pctText !== '' ? `<span class="m-pct">${pctText}</span>` : '';
+  return `<div class="metric"><div class="m-lab">${label}</div><div class="m-row"><span class="m-val">${val}</span>${right}</div>
+    ${pct!==undefined?`<div class="m-bar"><i class="${hot?'hot':''}" style="width:${Math.min(100,Math.max(0,pct))}%"></i></div>`:''}</div>`;
+}
+let lastRunningMap = {};
+async function refreshMonitor(){
+  try {
+    const rows = await invoke('monitor');
+    monitorRows = rows;
+
+    let statusChanged = false;
+    const nextRunningMap = {};
+    rows.forEach(r => {
+      const alive = !!r.pid;
+      nextRunningMap[r.box] = alive;
+      if (lastRunningMap[r.box] !== alive) statusChanged = true;
+    });
+    if (Object.keys(lastRunningMap).length !== Object.keys(nextRunningMap).length) statusChanged = true;
+    lastRunningMap = nextRunningMap;
+
+    let running = 0, loginCnt = 0, cpuSum = 0, memSum = 0, memPctSum = 0, vramSum = 0, vramPctSum = 0, diskSum = 0, diskPctSum = 0;
+    rows.forEach(r => {
+      if (r.pid) running++;
+      if (r.login === '已登录') loginCnt++;
+      cpuSum += r.cpu || 0;
+      memSum += r.mem_mb || 0;
+      memPctSum += r.mem_pct || 0;
+      vramSum += r.vram_mb || 0;
+      vramPctSum += r.vram_pct || 0;
+      diskSum += r.disk_mb || 0;
+      diskPctSum += r.disk_pct || 0;
+    });
+    const sumPct = v => v > 0 ? `<span class="p">${v.toFixed(1)}%</span>` : '';
+    document.getElementById('monSummary').innerHTML = `
+      <div class="ms accent"><div class="l">沙盒总数</div><div class="n"><span>${rows.length}</span></div></div>
+      <div class="ms live"><div class="l">运行中</div><div class="n"><span>${running}</span></div></div>
+      <div class="ms"><div class="l">已登录</div><div class="n"><span>${loginCnt}</span></div></div>
+      <div class="ms"><div class="l">总 CPU</div><div class="n"><span>${cpuSum.toFixed(1)}%</span></div></div>
+      <div class="ms"><div class="l">总内存</div><div class="n"><span>${fmtSize(memSum)}</span>${sumPct(memPctSum)}</div></div>
+      <div class="ms"><div class="l">总显存</div><div class="n"><span>${fmtSize(vramSum)}</span>${sumPct(vramPctSum)}</div></div>
+      <div class="ms"><div class="l">沙盒磁盘占用</div><div class="n"><span>${fmtSize(diskSum)}</span></div></div>`;
+
+    const cards = document.getElementById('monCards');
+    cards.innerHTML = '';
+    if (!rows.length) {
+      cards.innerHTML = `<div class="card empty-state">暂无可监控的沙盒实例。</div>`;
+    } else {
+      rows.forEach(r => {
+        const alive = !!r.pid;
+        const badge = alive ? (r.login === '已登录' ? 'badge-ok' : 'badge-wait') : 'badge-off';
+        const stateText = alive ? (r.login === '已登录' ? '已登录' : '加载中') : '已停止';
+        const cpuPct = r.cpu || 0;
+        const memPct = r.mem_pct || 0;
+        const vramPct = r.vram_pct || 0;
+        const diskPct = r.disk_pct || 0;
+        const gpuPct = r.gpu || 0;
+        const div = document.createElement('div');
+        div.className = 'mon-card' + (alive ? ' is-running' : '');
+        div.innerHTML = `
+          <div class="mon-head">
+            <span class="name">${esc(r.box)}</span>
+            <span class="badge ${badge}">${stateText}</span>
+            <span class="meta">${alive ? `PID ${esc(r.pid)} · 运行 ${fmtUptime(r.uptime_sec)}` : '无进程'}</span>
+          </div>
+          <div class="mon-title">${esc(r.title || '（无活动窗口）')}</div>
+          <div class="metric-grid">
+            ${metricHtml('CPU', (r.cpu||0).toFixed(1)+'%', cpuPct, cpuPct>70)}
+            ${metricHtml('内存', alive?fmtSize(r.mem_mb||0):'—', memPct, memPct>60, alive?(memPct.toFixed(1)+'%'):'')}
+            ${metricHtml('显存', alive?fmtSize(r.vram_mb||0):'—', vramPct, vramPct>75, alive&&r.total_vram_mb>0?(vramPct.toFixed(1)+'%'):'')}
+            ${metricHtml('GPU', gpuPct.toFixed(1)+'%', gpuPct, gpuPct>70)}
+            ${metricHtml('磁盘占用', fmtSize(r.disk_mb||0))}
+            ${metricHtml('线程', alive?String(r.threads||0):'—')}
+          </div>`;
+        cards.appendChild(div);
+      });
+    }
+
+    document.getElementById('statRunning').textContent = running;
+    if (statusChanged && boxCache.length) refreshBoxes();
+    try {
+      const s = await invoke('sys_stats');
+      document.getElementById('statCpu').textContent = Math.round(s.cpu ?? 0) + '%';
+      document.getElementById('statRam').textContent = Math.round(s.ram ?? 0) + '%';
+      updateSbieBadge(s);
+    } catch(_){}
+  } catch(e){ log('ERR monitor: ' + e, 'err'); }
+}
+
+// ================== 配置 ==================
+async function refreshConfig(){
+  try {
+    const s = await invoke('get_settings');
+    currentSettings = s || currentSettings;
+    document.getElementById('sbieDir').value = s.sbie_dir || '';
+    document.getElementById('gameDir').value = s.game_root || '';
+    document.getElementById('sandboxDir').value = s.sandbox_root || '';
+    document.getElementById('autoStartSbie').checked = !!s.auto_start_sbie;
+    document.getElementById('autoStopSbie').checked = !!s.auto_stop_sbie;
+    const gc = document.getElementById('guardCheck');
+    if (gc) gc.checked = !!s.auto_close_launcher;
+    if (!onboardChecked) {
+      onboardChecked = true;
+      if (s && s.onboarded === false) openOnboardingStep1();
+    }
+    if (s.template_path) {
+      const tp = document.getElementById('tplFilePath');
+      if (tp) tp.textContent = s.template_path;
+    }
+    if (s.sbie_ini_path) {
+      const sp = document.getElementById('sbieIniPath');
+      if (sp) sp.textContent = s.sbie_ini_path;
+    }
+
+    const env = await invoke('check_env');
+    updateSbieBadge(env);
+    const chips = (env.items || []).map(it =>
+      `<span class="env-chip ${it.ok?'ok':'bad'}" title="${esc(it.path)}">${it.ok?'✓':'✗'} ${esc(it.name)}</span>`).join('');
+    document.getElementById('envItems').innerHTML = chips;
+
+    try {
+      const sum = await invoke('get_summary');
+      const rows = [
+        ['Sandboxie.ini', sum.ini_path],
+        ['config.json', sum.config_path],
+        ['settings.json', sum.settings_path],
+        ['沙盒数据目录', sum.sandbox_root],
+        ['沙盒数量', sum.boxes],
+        ['规则数量', `只读 ${sum.rules.read} / 禁止迁移 ${sum.rules.dont_copy} / 强制复制 ${sum.rules.copy_always} / 写入 ${sum.rules.write}`]
+      ];
+      document.getElementById('cfgSummary').innerHTML = rows.map(r =>
+        `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td></tr>`).join('');
+    } catch(_){}
+  } catch(e){ log('ERR config: ' + e, 'err'); }
+}
+async function pickDir(which){
+  try {
+    const idMap = { sbie: 'sbieDir', game: 'gameDir', sandbox: 'sandboxDir' };
+    const inp = document.getElementById(idMap[which] || 'sbieDir');
+    const d = await invoke('pick_directory', {current: inp.value});
+    if (d) {
+      inp.value = d;
+      await savePaths(true);
+    }
+  } catch(e){ toast('选择失败: ' + e); }
+}
+async function savePaths(auto){
+  const sbieDir = document.getElementById('sbieDir').value.trim();
+  const gameRoot = document.getElementById('gameDir').value.trim();
+  const sandboxRoot = document.getElementById('sandboxDir').value.trim();
+  const autoStartSbie = document.getElementById('autoStartSbie').checked;
+  const autoStopSbie = document.getElementById('autoStopSbie').checked;
+  if (!sbieDir || !gameRoot) return;
+  try {
+    await invoke('save_paths', {sbieDir, gameRoot, sandboxRoot, autoStartSbie, autoStopSbie});
+    toast(auto ? '配置已自动保存并同步到 Sandboxie' : '配置已保存');
+    log(auto ? '路径与联动配置已自动保存' : '配置已保存', 'ok');
+    refreshConfig();
+    if (tplConfig) loadTemplate();
+  } catch(e){ toast('失败: ' + e); log('配置保存失败: ' + e, 'err'); }
+}
+async function openPath(which){
+  try { await invoke('open_path', {which}); } catch(e){ toast('失败: ' + e); }
+}
+async function loadSbieIni(silent){
+  try {
+    const res = await invoke('read_sbie_ini');
+    if (res && res.path) {
+      const p = document.getElementById('sbieIniPath');
+      if (p) p.textContent = res.path;
+    }
+    const ed = document.getElementById('sbieIniEditor');
+    if (ed) ed.value = (res && res.text) || '';
+    if (!silent) log('已读取 Sandboxie.ini');
+  } catch(e){ if (!silent) toast('读取失败: ' + errMsg(e)); }
+}
+function saveSbieIni(){
+  const ed = document.getElementById('sbieIniEditor');
+  if (!ed) return;
+  const text = ed.value;
+  showConfirm('确认写入 Sandboxie.ini',
+    '将把编辑器内容直接写入 <code style="color:var(--gold-hi);font-family:var(--mono)">C:\\Windows\\Sandboxie.ini</code> 并重载 Sandboxie 配置。确定保存？',
+    async () => {
+      try {
+        await invoke('write_sbie_ini', {text});
+        toast('Sandboxie.ini 已保存并重载');
+        log('Sandboxie.ini 已保存并重载', 'ok');
+        refreshAll();
+      } catch(e){ toast('保存失败: ' + errMsg(e)); log('Sandboxie.ini 保存失败: ' + errMsg(e), 'err'); }
+    }, '保存并重载');
+}
+async function openToolDir(){ try { await invoke('open_tool_dir'); } catch(e){ toast('打开失败: ' + errMsg(e)); } }
+
+// ================== 首次新手引导（仅显示一次） ==================
+function openOnboardingStep1(){
+  window._inOnboarding = true;
+  openModal('欢迎使用鸽屋咕 · 快速向导',
+    `<div class="ob-steps">
+       <div class="ob-step active">1. 配置程序与数据目录</div>
+       <div class="ob-step">2. 新建首个沙盒</div>
+     </div>
+     <p style="font-size:12.5px;color:var(--fg-2);margin-bottom:14px;line-height:1.65">
+       首次使用请先确认 Sandboxie-Plus、游戏目录与沙盒数据目录（建议设为非 C 盘路径，自动写入 Sandboxie 配置）。
+     </p>
+     <div class="field">
+       <label for="obSbie">Sandboxie-Plus 安装目录</label>
+       <div class="inline">
+         <input type="text" id="obSbie" value="${esc(currentSettings.sbie_dir||'D:\\Sandboxie-Plus')}">
+         <button type="button" class="btn btn-sm" onclick="obPickDir('obSbie')">浏览…</button>
+       </div>
+     </div>
+     <div class="field">
+       <label for="obGame">游戏安装目录（含 SeasunGame.exe）</label>
+       <div class="inline">
+         <input type="text" id="obGame" value="${esc(currentSettings.game_root||'D:\\SeasunGame')}">
+         <button type="button" class="btn btn-sm" onclick="obPickDir('obGame')">浏览…</button>
+       </div>
+     </div>
+     <div class="field" style="margin-bottom:0">
+       <label for="obSandbox">沙盒数据目录（避免占用 C 盘）</label>
+       <div class="inline">
+         <input type="text" id="obSandbox" value="${esc(currentSettings.sandbox_root||'D:\\Sandboxie-Plus\\sandbox')}">
+         <button type="button" class="btn btn-sm" onclick="obPickDir('obSandbox')">浏览…</button>
+       </div>
+     </div>`,
+    `<button class="btn btn-ghost" onclick="finishOnboarding()">跳过引导</button><button class="btn btn-gold" onclick="obNextToStep2()">保存并下一步</button>`,
+    obNextToStep2);
+}
+async function obPickDir(id){
+  try {
+    const el = document.getElementById(id);
+    const d = await invoke('pick_directory', {current: el ? el.value : ''});
+    if (d && el) el.value = d;
+  } catch(e){ toast('选择失败: ' + errMsg(e)); }
+}
+async function obNextToStep2(){
+  const sbieDir = document.getElementById('obSbie').value.trim();
+  const gameRoot = document.getElementById('obGame').value.trim();
+  const sandboxRoot = document.getElementById('obSandbox').value.trim();
+  if (!sbieDir || !gameRoot || !sandboxRoot) { toast('请填完整三个目录路径'); return; }
+  try {
+    await invoke('save_paths', {sbieDir, gameRoot, sandboxRoot});
+    currentSettings = {...currentSettings, sbie_dir: sbieDir, game_root: gameRoot, sandbox_root: sandboxRoot};
+    refreshConfig();
+    openOnboardingStep2();
+  } catch(e){ toast('保存路径失败: ' + errMsg(e)); }
+}
+function openOnboardingStep2(){
+  window._inOnboarding = true;
+  const defName = nextBoxName();
+  openModal('欢迎使用鸽屋咕 · 快速向导',
+    `<div class="ob-steps">
+       <div class="ob-step done">✓ 1. 目录已保存</div>
+       <div class="ob-step active">2. 新建首个沙盒</div>
+     </div>
+     <p style="font-size:12.5px;color:var(--fg-2);margin-bottom:14px;line-height:1.65">
+       现在创建你的多开沙盒吧！程序会自动套用《剑网3无界》零复制共享模板，创建后点右侧「一键启动」即可多开。
+     </p>
+     <div class="form-row2">
+       <div class="field"><label for="obBoxName">沙盒名称 / 前缀</label><input type="text" id="obBoxName" value="${esc(defName)}" oninput="obUpdateDisk()"></div>
+       <div class="field"><label for="obBoxCount">创建数量</label><input type="number" id="obBoxCount" value="2" min="1" max="10"></div>
+     </div>
+     <div class="disk-loc">
+       <span>磁盘位置</span>
+       <code id="obDiskLoc">${esc(computeBoxDiskPath(defName, ''))}</code>
+     </div>`,
+    `<button class="btn" onclick="finishOnboarding()">稍后自己新建</button><button class="btn btn-gold" onclick="obCreateBoxes()">创建并完成</button>`,
+    obCreateBoxes);
+}
+function obUpdateDisk(){
+  const el = document.getElementById('obDiskLoc');
+  const inp = document.getElementById('obBoxName');
+  if (el && inp) el.textContent = computeBoxDiskPath(inp.value, '');
+}
+async function obCreateBoxes(){
+  const name = document.getElementById('obBoxName').value.trim();
+  const count = Math.max(1, Math.min(10, parseInt(document.getElementById('obBoxCount').value, 10) || 1));
+  if (count === 1 && !name) { toast('沙盒名称不能为空'); return; }
+  try {
+    const res = await invoke('create_box', {name, desc: 'JX3 多开沙盒', count});
+    await finishOnboarding();
+    const list = Array.isArray(res) ? res.join(', ') : res;
+    log('向导已创建沙盒: ' + list, 'ok');
+    toast('配置完成，已创建 ' + list);
+    refreshAll();
+  } catch(e){ toast('创建失败: ' + errMsg(e)); }
+}
+async function finishOnboarding(){
+  window._inOnboarding = false;
+  closeModal();
+  try { await invoke('save_paths', {onboarded: true}); } catch(_){}
+}
+
+// ================== 全局刷新（监控页 1 秒 / 后台 3 秒） ==================
+let monTimer = null;
+function currentMonitorInterval(){
+  const monActive = document.getElementById('page-monitor')?.classList.contains('active');
+  return (!document.hidden && monActive) ? 1000 : 3000;
+}
+function restartMonitorLoop(){
+  if (monTimer) clearTimeout(monTimer);
+  monTimer = setTimeout(async () => {
+    await refreshMonitor();
+    restartMonitorLoop();
+  }, currentMonitorInterval());
+}
+document.addEventListener('visibilitychange', restartMonitorLoop);
+
+async function refreshAll(){
+  await refreshMonitor();
+  await refreshBoxes();
+  await refreshConfig();
+  await loadTemplate();
+}
+refreshAll().then(restartMonitorLoop);
+
+// ================== 挂载到 window（内联 onclick 需要） ==================
+Object.assign(window, {
+  openCreateModal, doCreate, closeModal, confirmYes, showConfirm,
+  openEditModal, doEdit, deleteBox, editSelected, deleteSelected, toggleSelectAll,
+  pickSwatch, syncColorPicker, updateBatchHint, updateBoxDiskLoc, pickBoxProgram, pickBoxFileRoot, switchBoxTab, switchBoxPathSub, refreshCreateIniPreview,
+  obPickDir, obNextToStep2, obUpdateDisk, obCreateBoxes, finishOnboarding,
+  loadBoxIniRaw, saveBoxIniRaw,
+  launchOne, stopOne, openBoxDir, launchSelected, launchAll, stopAll, toggleGuard,
+  saveTemplate, applyTemplate, addRule, removeRule, saveTemplateText, reloadTemplateText, applyTemplateText,
+  loadSbieIni, saveSbieIni,
+  pickDir, savePaths, openPath, openToolDir,
+  toggleTopMost, winMinimize, winMaximize, winClose,
+  clearLog, exportLog, refreshAll
+});
+</script>
+</body>
+</html>

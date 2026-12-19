@@ -1,0 +1,19 @@
+# Build artifacts & downloaded SDKs
+cpp/build/
+cpp/packages/
+*.exe
+*.zip
+*.obj
+*.pdb
+*.ilk
+SHA256SUMS.txt
+
+# Runtime & user-local data
+webview2-data/
+console.log
+config.json
+settings.json
+notes.json
+boxes.json
+templates/
+backup/
