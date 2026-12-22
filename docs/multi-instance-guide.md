@@ -41,12 +41,12 @@
 ReadFilePath = {GAME_ROOT}\Game\JX3_WJ\bin\vk_mb\bin64_m\*
 ReadFilePath = {GAME_ROOT}\Game\JX3_WJ\Pakv4\*
 ReadFilePath = {GAME_ROOT}\Game\JX3_WJ\GameInfo.dat
-ReadFilePath = {GAME_ROOT}\Game\JX3_WJ\Temp\update\*
+ReadFilePath = {GAME_ROOT}\Game\JX3_WJ\Temp\update\*.patch*
 ```
 
 - `bin64_m\*`：客户端可执行文件（含 `JX3ClientX3DX64.exe`）与 50+ 个依赖 DLL，运行期只读不写。
 - `Pakv4\*`、`GameInfo.dat`：核心游戏资源包与版本索引文件，体积极大且纯只读。
-- `Temp\update\*`：补丁下载目录。加入只读直通后，即使误在沙盒内触发更新也会因无写入权限直接中止，避免每个沙盒重复下载数百 MB 甚至数 GB 的更新包（每次游戏更新请先在宿主机完成本体更新，再进沙盒多开）。
+- `Temp\update\*.patch*`：补丁包下载文件（含下载中的临时文件 `*.patch.mt*`）。精准只拦 `.patch*` 而不拦整个 `Temp\update\*`，既允许启动器正常写入 81 KB 的版本校验清单 `autoupdateentry.txt`，又能阻止误点更新时在沙盒内下载数百 MB 至数 GB 的补丁包（每次游戏更新请先在宿主机完成本体更新，再进沙盒多开）。
 - 设为 `ReadFilePath` 后，多个沙盒直接共享宿主磁盘上的静态资源，DLL/EXE 复制量为 0。
 
 ### 3.2 禁止迁移（`DontCopy` — 175 GB 大缓存与 142 MB 签名库零复制）
@@ -142,7 +142,7 @@ set SBIE=D:\Sandboxie-Plus\SbieIni.exe
 %SBIE% append JX3_1 ReadFilePath "D:\SeasunGame\Game\JX3_WJ\bin\vk_mb\bin64_m\*"
 %SBIE% append JX3_1 ReadFilePath "D:\SeasunGame\Game\JX3_WJ\Pakv4\*"
 %SBIE% append JX3_1 ReadFilePath "D:\SeasunGame\Game\JX3_WJ\GameInfo.dat"
-%SBIE% append JX3_1 ReadFilePath "D:\SeasunGame\Game\JX3_WJ\Temp\update\*"
+%SBIE% append JX3_1 ReadFilePath "D:\SeasunGame\Game\JX3_WJ\Temp\update\*.patch*"
 
 :: 大缓存与系统签名库禁止迁移
 %SBIE% append JX3_1 DontCopy "D:\SeasunGame\Game\JX3_WJ\bin\vk_mb\zsCache\*"

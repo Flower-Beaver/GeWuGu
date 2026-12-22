@@ -407,7 +407,7 @@ static Json defaultTemplate() {
       "{GAME_ROOT}\\Game\\JX3_WJ\\bin\\vk_mb\\bin64_m\\*",
       "{GAME_ROOT}\\Game\\JX3_WJ\\Pakv4\\*",
       "{GAME_ROOT}\\Game\\JX3_WJ\\GameInfo.dat",
-      "{GAME_ROOT}\\Game\\JX3_WJ\\Temp\\update\\*" });
+      "{GAME_ROOT}\\Game\\JX3_WJ\\Temp\\update\\*.patch*" });
   c["dont_copy_paths"] = arrOf({
       "{GAME_ROOT}\\Game\\JX3_WJ\\bin\\vk_mb\\zsCache\\*",
       "C:\\Windows\\System32\\CatRoot2\\*" });

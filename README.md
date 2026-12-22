@@ -56,7 +56,7 @@
 
 ## 快速上手
 
-1. 从本仓库 **Releases** 页面下载 `GeWuGu-win64.zip` 并解压出 `鸽屋咕.exe`，放到任意常规目录（如 `D:\Tools\GeWuGu\`，建议不要放在只读目录或系统临时目录）。
+1. 从本仓库 **Releases** 页面下载 `GeWuGu-vX.Y.Z-win64.zip` 并解压出 `鸽屋咕.exe`，放到任意常规目录（如 `D:\Tools\GeWuGu\`，建议不要放在只读目录或系统临时目录）。
 2. 双击运行 `鸽屋咕.exe`，程序将在同级目录自动生成默认 `config.json`。
 3. 进入 **配置与日志 → 安装与路径**：
    - 确认或浏览选择 **Sandboxie 目录**（如 `D:\Sandboxie-Plus`）、**游戏安装目录**（如 `D:\SeasunGame`）以及 **沙盒数据目录**（推荐设为非 C 盘路径，如 `D:\Sandboxie-Plus\sandbox`）。
@@ -73,7 +73,7 @@
 
 | Sandboxie 规则 | 默认路径 / 值 | 作用说明 |
 |---|---|---|
-| `ReadFilePath` | `{GAME_ROOT}\Game\JX3_WJ\bin\vk_mb\bin64_m\*`<br>`{GAME_ROOT}\Game\JX3_WJ\Pakv4\*`<br>`{GAME_ROOT}\Game\JX3_WJ\GameInfo.dat`<br>`{GAME_ROOT}\Game\JX3_WJ\Temp\update\*` | 静态资源只读直通，并禁止沙盒内误下载更新补丁包（更新请先在宿主机完成） |
+| `ReadFilePath` | `{GAME_ROOT}\Game\JX3_WJ\bin\vk_mb\bin64_m\*`<br>`{GAME_ROOT}\Game\JX3_WJ\Pakv4\*`<br>`{GAME_ROOT}\Game\JX3_WJ\GameInfo.dat`<br>`{GAME_ROOT}\Game\JX3_WJ\Temp\update\*.patch*` | 静态资源只读直通，并拦截 `.patch` 补丁写入（保留启动器版本清单校验，更新请先在宿主机完成） |
 | `DontCopy` | `{GAME_ROOT}\Game\JX3_WJ\bin\vk_mb\zsCache\*`<br>`C:\Windows\System32\CatRoot2\*` | 阻止约 175 GB 大缓存与 142 MB 系统签名校验库迁移进沙盒，实现零复制共享 |
 | `OpenFilePath` | `%Local AppData%\NVIDIA\DXCache\*`<br>`%Local AppData%\NVIDIA\GLCache\*`<br>`%Local AppData%\AMD\DxCache\*`<br>`%Local AppData%\AMD\VkCache\*`<br>`%Local AppData%\D3DSCache\*` | 共享宿主机显卡着色器缓存，免去每个沙盒重复编译着色器导致的卡顿与 ~370 MB 空间占用 |
 | `CopyAlways` | `{GAME_ROOT}\Game\JX3_WJ\bin\vk_mb\cache\mb_engine\*`<br>`{GAME_ROOT}\Game\JX3_WJ\bin\vk_mb\temp\*`<br>`{GAME_ROOT}\SeasunGame_*\Cache\WebCacheEx\*` | 强制复制每盒独立写入的小缓存，消除迁移弹窗；通配符自动适配启动器版本更新 |
@@ -130,6 +130,7 @@
 ├── web/
 │   └── index.html          # 前端单页界面源码（编译时内嵌进 exe）
 ├── .gitignore
+├── CHANGELOG.md
 ├── LICENSE
 └── README.md
 ```
@@ -139,7 +140,7 @@
 ## 注意事项与常见问题
 
 **重要：游戏版本更新必须在宿主机进行（不要在沙盒内更新）**  
-默认多开模板对游戏核心目录（`bin64_m\*`、`Pakv4\*`、`GameInfo.dat`、`Temp\update\*`）启用了 `ReadFilePath` 只读直通，并对 `zsCache\*` 与 `CatRoot2\*` 启用了 `DontCopy` 以实现多盒零复制共享，因此**在沙盒内启动游戏时无法写入或更新游戏资源**。  
+默认多开模板对游戏核心目录（`bin64_m\*`、`Pakv4\*`、`GameInfo.dat`、`Temp\update\*.patch*`）启用了 `ReadFilePath` 只读直通，并对 `zsCache\*` 与 `CatRoot2\*` 启用了 `DontCopy` 以实现多盒零复制共享，因此**在沙盒内启动游戏时无法写入或更新游戏资源**。  
 遇到游戏版本更新时，请按以下流程操作：
 1. 关闭所有正在运行的沙盒游戏；
 2. 直接在宿主机（不通过沙盒）运行 `SeasunGame.exe` 完成更新；

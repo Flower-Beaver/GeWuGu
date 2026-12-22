@@ -33,17 +33,35 @@ jobs:
       - name: Package release zip and SHA256
         shell: pwsh
         run: |
-          Compress-Archive -Path "鸽屋咕.exe","LICENSE" -DestinationPath "GeWuGu-win64.zip" -Force
-          $h = (Get-FileHash "GeWuGu-win64.zip" -Algorithm SHA256).Hash.ToLower()
-          "$h  GeWuGu-win64.zip" | Set-Content -Encoding UTF8 "SHA256SUMS.txt"
+          if ($env:GITHUB_REF_TYPE -eq "tag") {
+            $ver = $env:GITHUB_REF_NAME
+          } else {
+            $ver = "dev-" + $env:GITHUB_SHA.Substring(0, 7)
+          }
+          $zipName = "GeWuGu-$ver-win64.zip"
+
+          # Extract matching version section from CHANGELOG.md (fallback to latest section)
+          $changelog = Get-Content -Path "CHANGELOG.md" -Raw -Encoding UTF8
+          $pattern = "(?ms)^##\s+" + [regex]::Escape($ver) + "\b.*?(?=^##\s+|\z)"
+          $m = [regex]::Match($changelog, $pattern)
+          if (-not $m.Success) {
+            $m = [regex]::Match($changelog, "(?ms)^##\s+v\S+.*?(?=^##\s+|\z)")
+          }
+          $notes = if ($m.Success) { ($m.Value -replace '(?m)^---\s*$', '').Trim() } else { "Release $ver" }
+          $notes | Set-Content -Encoding UTF8 "RELEASE_NOTES.md"
+
+          Compress-Archive -Path "鸽屋咕.exe","README.md","LICENSE","RELEASE_NOTES.md" -DestinationPath $zipName -Force
+          $h = (Get-FileHash $zipName -Algorithm SHA256).Hash.ToLower()
+          "$h  $zipName" | Set-Content -Encoding UTF8 "SHA256SUMS.txt"
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
           name: GeWuGu-win64
           path: |
-            GeWuGu-win64.zip
+            GeWuGu-*-win64.zip
             SHA256SUMS.txt
+            RELEASE_NOTES.md
 
   release:
     needs: build-windows
@@ -61,7 +79,7 @@ jobs:
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
+          body_path: dist/RELEASE_NOTES.md
           files: |
-            dist/GeWuGu-win64.zip
+            dist/GeWuGu-*-win64.zip
             dist/SHA256SUMS.txt
-          generate_release_notes: true
