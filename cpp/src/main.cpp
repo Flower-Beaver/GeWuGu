@@ -7,7 +7,6 @@
 #include <mutex>
 #include <condition_variable>
 #include <thread>
-#include <chrono>
 #include <atomic>
 #include <cstdlib>
 #include <cstdio>
@@ -48,7 +47,6 @@ struct App {
   std::deque<RpcRequest> reqQueue;
   bool stopping = false;
   std::thread worker;
-  std::thread startSbieThread;
 
   std::mutex repMu;
   std::deque<std::wstring> repQueue;
@@ -179,15 +177,6 @@ static void WorkerLoop(App* app) {
 static void StartWorker(App* app) {
   app->stopping = false;
   app->worker = std::thread(WorkerLoop, app);
-  app->startSbieThread = std::thread([app]() {
-    {
-      std::unique_lock<std::mutex> lk(app->reqMu);
-      if (app->reqCv.wait_for(lk, std::chrono::seconds(3), [app]() { return app->stopping; })) {
-        return;
-      }
-    }
-    app->engine.onAppStart();
-  });
 }
 
 static void StopWorker(App* app) {
@@ -197,7 +186,6 @@ static void StopWorker(App* app) {
     app->reqQueue.clear();
   }
   app->reqCv.notify_all();
-  if (app->startSbieThread.joinable()) app->startSbieThread.join();
   if (app->worker.joinable()) app->worker.join();
 }
 
@@ -512,12 +500,12 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE, PWSTR, int nCmdShow) {
   }
 
   StopWorker(&app);
-  app.engine.onAppExit();
   if (app.webview) app.webview->remove_WebMessageReceived(app.msgToken);
   if (app.controller) app.controller->Close();
   app.webview.Reset();
   app.controller.Reset();
   app.env.Reset();
+  app.engine.onAppExit();
   g_app = nullptr;
   CoUninitialize();
   return 0;

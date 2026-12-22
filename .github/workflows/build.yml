@@ -33,7 +33,7 @@ jobs:
       - name: Package release zip and SHA256
         shell: pwsh
         run: |
-          Compress-Archive -Path "鸽屋咕.exe" -DestinationPath "GeWuGu-win64.zip" -Force
+          Compress-Archive -Path "鸽屋咕.exe","LICENSE" -DestinationPath "GeWuGu-win64.zip" -Force
           $h = (Get-FileHash "GeWuGu-win64.zip" -Algorithm SHA256).Hash.ToLower()
           "$h  GeWuGu-win64.zip" | Set-Content -Encoding UTF8 "SHA256SUMS.txt"
 

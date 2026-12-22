@@ -23,6 +23,7 @@ struct BoxMeta {
   bool blockInternet = false;     // ClosedFilePath=InternetAccessDevices
   bool blockNetFiles = false;     // BlockNetworkFiles=y
   bool blockCapture = false;      // BlockScreenCapture=y
+  bool bgThrottle = false;        // Host-side BelowNormal priority + upper-half CPU affinity
   std::vector<std::string> extraOpenPaths;   // per-box OpenFilePath
   std::vector<std::string> extraReadPaths;   // per-box ReadFilePath
   std::vector<std::string> extraClosedPaths; // per-box ClosedFilePath
@@ -33,7 +34,6 @@ public:
   explicit Engine(const std::wstring& overrideBaseDir = L"");
   ~Engine();
   Json handle(const std::string& cmd, const Json& args, HWND ownerHwnd = nullptr);
-  void onAppStart();
   void onAppExit();
 
 private:
@@ -42,7 +42,6 @@ private:
   std::wstring sbieDir;      // Sandboxie-Plus dir
   std::wstring gameRoot;     // game root
   std::wstring sandboxRoot;  // Sandboxie FileRootPath base dir (without \%SANDBOX%)
-  bool autoStartSbie = false;
   bool autoStopSbie = false;
   bool autoCloseLauncher = false;
   bool onboarded = false;

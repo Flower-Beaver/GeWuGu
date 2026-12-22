@@ -586,9 +586,8 @@
 
   /* ================= Config Details ================= */
   .link-toggles{
-    display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px;
+    display:grid;grid-template-columns:1fr;gap:10px;margin-top:12px;
   }
-  @media(max-width:960px){.link-toggles{grid-template-columns:1fr}}
   .link-toggles .check-row{margin:0}
   .env-chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:12px}
   .env-chip{
@@ -894,7 +893,7 @@
               <h3>模板编辑器</h3>
             </div>
             <p class="helper-note">
-              支持键：<code>ReadFilePath</code>（可多行）、<code>DontCopy</code>、<code>CopyAlways</code>、<code>WriteFilePath</code>、<code>CopyLimitKb</code>、<code>BoxNameTitle</code>、<code>BoxPrefix</code>；以 <code>;</code> 开头为注释。
+              支持键：<code>ReadFilePath</code>（可多行）、<code>DontCopy</code>、<code>OpenFilePath</code>、<code>CopyAlways</code>、<code>WriteFilePath</code>、<code>CopyLimitKb</code>、<code>BoxNameTitle</code>、<code>BoxPrefix</code>；以 <code>;</code> 开头为注释。
             </p>
             <div class="tpl-file">模板文件：<code>jx3_template.ini</code> <span style="color:var(--fg-3)">|</span> <code id="tplFilePath">templates\jx3_template.ini</code></div>
             <textarea class="editor" id="tplText" spellcheck="false" style="height:360px"></textarea>
@@ -965,10 +964,6 @@
             <button class="btn" onclick="openToolDir()">打开工具目录</button>
           </div>
           <div class="link-toggles">
-            <label class="check-row" for="autoStartSbie" title="打开本工具 3 秒后若 Sandboxie-Plus 未运行，自动启动它">
-              <span class="check-text"><span>启动工具时自动带起沙盒</span></span>
-              <input type="checkbox" id="autoStartSbie" onchange="savePaths(true)">
-            </label>
             <label class="check-row" for="autoStopSbie" title="关闭本工具 3 秒后自动终止全部沙盒进程并退出 Sandboxie-Plus">
               <span class="check-text"><span>关闭工具时自动关闭沙盒</span></span>
               <input type="checkbox" id="autoStopSbie" onchange="savePaths(true)">
@@ -1093,9 +1088,20 @@ if (window.chrome && window.chrome.webview) {
       read_paths:[
         '{GAME_ROOT}\\Game\\JX3_WJ\\bin\\vk_mb\\bin64_m\\*',
         '{GAME_ROOT}\\Game\\JX3_WJ\\Pakv4\\*',
-        '{GAME_ROOT}\\Game\\JX3_WJ\\GameInfo.dat'
+        '{GAME_ROOT}\\Game\\JX3_WJ\\GameInfo.dat',
+        '{GAME_ROOT}\\Game\\JX3_WJ\\Temp\\update\\*'
       ],
-      dont_copy_paths:['{GAME_ROOT}\\Game\\JX3_WJ\\bin\\vk_mb\\zsCache\\*'],
+      dont_copy_paths:[
+        '{GAME_ROOT}\\Game\\JX3_WJ\\bin\\vk_mb\\zsCache\\*',
+        'C:\\Windows\\System32\\CatRoot2\\*'
+      ],
+      open_paths:[
+        '%Local AppData%\\NVIDIA\\DXCache\\*',
+        '%Local AppData%\\NVIDIA\\GLCache\\*',
+        '%Local AppData%\\AMD\\DxCache\\*',
+        '%Local AppData%\\AMD\\VkCache\\*',
+        '%Local AppData%\\D3DSCache\\*'
+      ],
       copy_always_paths:[
         '{GAME_ROOT}\\Game\\JX3_WJ\\bin\\vk_mb\\cache\\mb_engine\\*',
         '{GAME_ROOT}\\Game\\JX3_WJ\\bin\\vk_mb\\temp\\*',
@@ -1136,7 +1142,7 @@ if (window.chrome && window.chrome.webview) {
       settings_path:'D:\\Tools\\GeWuGu\\settings.json',
       sandbox_root:'D:\\Sandboxie-Plus\\sandbox',
       boxes: mockBoxes.length,
-      rules:{read:3, dont_copy:1, copy_always:3, write:0}
+      rules:{read:4, dont_copy:2, open:5, copy_always:3, write:0}
     }),
     pick_directory: () => null,
     save_paths: () => null,
@@ -1177,7 +1183,8 @@ function pureHex(c){
 
 const RULE_META = {
   read_paths:['ReadFilePath','只读直通，静态资源零复制'],
-  dont_copy_paths:['DontCopy','禁止迁移，大缓存共享零复制'],
+  dont_copy_paths:['DontCopy','禁止迁移，大缓存与签名库零复制'],
+  open_paths:['OpenFilePath','放行直通，共享显卡着色器缓存免重复编译'],
   copy_always_paths:['CopyAlways','强制复制，每盒独立写入不弹提示'],
   write_paths:['WriteFilePath','隐藏真实文件，配置文件慎用']
 };
@@ -1482,6 +1489,10 @@ function renderBoxFormHtml(opts){
           <div><div class="p-title">阻止截屏与录屏</div><div class="p-sub">BlockScreenCapture，防止沙盒内抓屏</div></div>
         </label>
         <label class="perm-item">
+          <input type="checkbox" id="bfBgThrottle" ${opts.bg_throttle?'checked':''}>
+          <div><div class="p-title">副号调度优化</div><div class="p-sub">游戏进程降为低于正常优先级并限制到后半 CPU 核心，保障主号流畅</div></div>
+        </label>
+        <label class="perm-item">
           <input type="checkbox" id="bfAutoDel" ${opts.auto_delete?'checked':''}>
           <div><div class="p-title">退出后自动清空</div><div class="p-sub">AutoDelete，关闭进程后清理沙盒数据</div></div>
         </label>
@@ -1546,6 +1557,10 @@ function renderBoxFormHtml(opts){
 function switchBoxTab(pane){
   document.querySelectorAll('#bfTabs .modal-tab').forEach(b => b.classList.toggle('active', b.dataset.pane === pane));
   document.querySelectorAll('.modal-pane').forEach(p => p.classList.toggle('active', p.id === 'bfPane-' + pane));
+  if (pane === 'paths' && window._boxModalMode === 'create' && !window._boxIniDirty &&
+      document.getElementById('bfPathSub-ini')?.classList.contains('active')) {
+    refreshCreateIniPreview();
+  }
 }
 function switchBoxPathSub(sub){
   document.querySelectorAll('#bfPathSubtabs .sub-pill').forEach(b => b.classList.toggle('active', b.dataset.sub === sub));
@@ -1568,6 +1583,7 @@ function buildPreviewBoxIni(){
   (tpl.templates || ['AutoRecoverIgnore','LingerPrograms','BlockPorts']).forEach(x => L.push('Template=' + x));
   (tpl.read_paths || []).forEach(x => L.push('ReadFilePath=' + x));
   (tpl.dont_copy_paths || []).forEach(x => L.push('DontCopy=' + x));
+  (tpl.open_paths || []).forEach(x => L.push('OpenFilePath=' + x));
   (tpl.copy_always_paths || []).forEach(x => L.push('CopyAlways=' + x));
   (tpl.write_paths || []).forEach(x => L.push('WriteFilePath=' + x));
   const cl = f.copy_limit_kb > 0 ? f.copy_limit_kb : (tpl.copy_limit_kb || 1024);
@@ -1663,6 +1679,7 @@ function collectBoxForm(){
     block_internet: document.getElementById('bfBlockInternet').checked,
     block_net_files: document.getElementById('bfBlockNetFiles').checked,
     block_capture: document.getElementById('bfBlockCapture').checked,
+    bg_throttle: document.getElementById('bfBgThrottle').checked,
     extra_open_paths: splitNonEmptyLines(document.getElementById('bfOpenPaths').value),
     extra_read_paths: splitNonEmptyLines(document.getElementById('bfReadPaths').value),
     extra_closed_paths: splitNonEmptyLines(document.getElementById('bfClosedPaths').value)
@@ -2034,8 +2051,11 @@ function buildTemplateText(cfg){
   L.push('; 只读直通（静态资源零复制）');
   (cfg.read_paths || []).forEach(p => L.push('ReadFilePath   = ' + p));
   L.push('');
-  L.push('; 禁止迁移（大缓存共享零复制）');
+  L.push('; 禁止迁移（大缓存与签名库零复制）');
   (cfg.dont_copy_paths || []).forEach(p => L.push('DontCopy       = ' + p));
+  L.push('');
+  L.push('; 放行直通（共享显卡着色器缓存，免重复编译）');
+  (cfg.open_paths || []).forEach(p => L.push('OpenFilePath   = ' + p));
   L.push('');
   L.push('; 强制复制（每盒独立写，不弹提示）');
   (cfg.copy_always_paths || []).forEach(p => L.push('CopyAlways     = ' + p));
@@ -2045,7 +2065,7 @@ function buildTemplateText(cfg){
   return L.join('\n');
 }
 function parseTemplateText(text){
-  const cfg = {read_paths:[], dont_copy_paths:[], copy_always_paths:[], write_paths:[],
+  const cfg = {read_paths:[], dont_copy_paths:[], open_paths:[], copy_always_paths:[], write_paths:[],
     copy_limit_kb:1024, box_name_title:'y', box_prefix:'JX3_'};
   text.split(/\r?\n/).forEach(line => {
     const l = line.trim();
@@ -2056,6 +2076,7 @@ function parseTemplateText(text){
     const v = l.slice(i + 1).trim();
     if (k === 'readfilepath') cfg.read_paths.push(v);
     else if (k === 'dontcopy') cfg.dont_copy_paths.push(v);
+    else if (k === 'openfilepath') cfg.open_paths.push(v);
     else if (k === 'copyalways') cfg.copy_always_paths.push(v);
     else if (k === 'writefilepath') cfg.write_paths.push(v);
     else if (k === 'copylimitkb') cfg.copy_limit_kb = parseInt(v, 10) || 1024;
@@ -2226,7 +2247,6 @@ async function refreshConfig(){
     document.getElementById('sbieDir').value = s.sbie_dir || '';
     document.getElementById('gameDir').value = s.game_root || '';
     document.getElementById('sandboxDir').value = s.sandbox_root || '';
-    document.getElementById('autoStartSbie').checked = !!s.auto_start_sbie;
     document.getElementById('autoStopSbie').checked = !!s.auto_stop_sbie;
     const gc = document.getElementById('guardCheck');
     if (gc) gc.checked = !!s.auto_close_launcher;
@@ -2257,7 +2277,7 @@ async function refreshConfig(){
         ['settings.json', sum.settings_path],
         ['沙盒数据目录', sum.sandbox_root],
         ['沙盒数量', sum.boxes],
-        ['规则数量', `只读 ${sum.rules.read} / 禁止迁移 ${sum.rules.dont_copy} / 强制复制 ${sum.rules.copy_always} / 写入 ${sum.rules.write}`]
+        ['规则数量', `只读 ${sum.rules.read} / 禁止迁移 ${sum.rules.dont_copy} / 放行 ${sum.rules.open ?? 0} / 强制复制 ${sum.rules.copy_always} / 写入 ${sum.rules.write}`]
       ];
       document.getElementById('cfgSummary').innerHTML = rows.map(r =>
         `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td></tr>`).join('');
@@ -2279,11 +2299,10 @@ async function savePaths(auto){
   const sbieDir = document.getElementById('sbieDir').value.trim();
   const gameRoot = document.getElementById('gameDir').value.trim();
   const sandboxRoot = document.getElementById('sandboxDir').value.trim();
-  const autoStartSbie = document.getElementById('autoStartSbie').checked;
   const autoStopSbie = document.getElementById('autoStopSbie').checked;
   if (!sbieDir || !gameRoot) return;
   try {
-    await invoke('save_paths', {sbieDir, gameRoot, sandboxRoot, autoStartSbie, autoStopSbie});
+    await invoke('save_paths', {sbieDir, gameRoot, sandboxRoot, autoStopSbie});
     toast(auto ? '配置已自动保存并同步到 Sandboxie' : '配置已保存');
     log(auto ? '路径与联动配置已自动保存' : '配置已保存', 'ok');
     refreshConfig();

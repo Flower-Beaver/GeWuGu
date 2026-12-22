@@ -406,8 +406,17 @@ static Json defaultTemplate() {
   c["read_paths"] = arrOf({
       "{GAME_ROOT}\\Game\\JX3_WJ\\bin\\vk_mb\\bin64_m\\*",
       "{GAME_ROOT}\\Game\\JX3_WJ\\Pakv4\\*",
-      "{GAME_ROOT}\\Game\\JX3_WJ\\GameInfo.dat" });
-  c["dont_copy_paths"] = arrOf({ "{GAME_ROOT}\\Game\\JX3_WJ\\bin\\vk_mb\\zsCache\\*" });
+      "{GAME_ROOT}\\Game\\JX3_WJ\\GameInfo.dat",
+      "{GAME_ROOT}\\Game\\JX3_WJ\\Temp\\update\\*" });
+  c["dont_copy_paths"] = arrOf({
+      "{GAME_ROOT}\\Game\\JX3_WJ\\bin\\vk_mb\\zsCache\\*",
+      "C:\\Windows\\System32\\CatRoot2\\*" });
+  c["open_paths"] = arrOf({
+      "%Local AppData%\\NVIDIA\\DXCache\\*",
+      "%Local AppData%\\NVIDIA\\GLCache\\*",
+      "%Local AppData%\\AMD\\DxCache\\*",
+      "%Local AppData%\\AMD\\VkCache\\*",
+      "%Local AppData%\\D3DSCache\\*" });
   c["copy_always_paths"] = arrOf({
       "{GAME_ROOT}\\Game\\JX3_WJ\\bin\\vk_mb\\cache\\mb_engine\\*",
       "{GAME_ROOT}\\Game\\JX3_WJ\\bin\\vk_mb\\temp\\*",
@@ -472,24 +481,6 @@ static void closeProcByName(const std::string& exeLower) {
   for (DWORD pid : pids) {
     HANDLE hp = OpenProcess(PROCESS_TERMINATE, FALSE, pid);
     if (hp) { TerminateProcess(hp, 0); CloseHandle(hp); }
-  }
-}
-
-void Engine::onAppStart() {
-  std::wstring sandman;
-  {
-    std::lock_guard<std::mutex> lk(stateMu);
-    if (!autoStartSbie) return;
-    sandman = sbieDir + L"\\SandMan.exe";
-  }
-  if (!fileExistsW(sandman) || isProcRunningByName("sandman.exe")) return;
-  STARTUPINFOW si{};
-  si.cb = sizeof(si);
-  PROCESS_INFORMATION pi{};
-  std::wstring cmd = quoteW(sandman);
-  if (CreateProcessW(sandman.c_str(), &cmd[0], nullptr, nullptr, FALSE, 0, nullptr, nullptr, &si, &pi)) {
-    CloseHandle(pi.hThread);
-    CloseHandle(pi.hProcess);
   }
 }
 
@@ -568,7 +559,6 @@ void Engine::loadSettings() {
   sbieDir = L"D:\\Sandboxie-Plus";
   gameRoot = L"D:\\SeasunGame";
   sandboxRoot.clear();
-  autoStartSbie = false;
   autoStopSbie = false;
   autoCloseLauncher = false;
   onboarded = false;
@@ -579,7 +569,6 @@ void Engine::loadSettings() {
         if (j.at("sbie_dir").isStr() && !j.at("sbie_dir").s().empty()) sbieDir = U8ToW(j.at("sbie_dir").s());
         if (j.at("game_root").isStr() && !j.at("game_root").s().empty()) gameRoot = U8ToW(j.at("game_root").s());
         if (j.at("sandbox_root").isStr() && !j.at("sandbox_root").s().empty()) sandboxRoot = stripTrailingSlashW(U8ToW(j.at("sandbox_root").s()));
-        autoStartSbie = j.at("auto_start_sbie").asBool(false);
         autoStopSbie = j.at("auto_stop_sbie").asBool(false);
         autoCloseLauncher = j.at("auto_close_launcher").asBool(false);
         onboarded = j.at("onboarded").asBool(false);
@@ -600,7 +589,6 @@ void Engine::saveSettingsFile() {
   j["sbie_dir"] = Json::string(WToU8(sbieDir));
   j["game_root"] = Json::string(WToU8(gameRoot));
   j["sandbox_root"] = Json::string(WToU8(sandboxRoot));
-  j["auto_start_sbie"] = Json::boolean(autoStartSbie);
   j["auto_stop_sbie"] = Json::boolean(autoStopSbie);
   j["auto_close_launcher"] = Json::boolean(autoCloseLauncher);
   j["onboarded"] = Json::boolean(onboarded);
@@ -682,7 +670,7 @@ void Engine::loadConfig() {
   for (const auto& kv : def.obj)
     if (!cfg.has(kv.first)) cfg[kv.first] = kv.second;
 
-  const char* pathKeys[] = { "read_paths", "write_paths", "dont_copy_paths", "copy_always_paths" };
+  const char* pathKeys[] = { "read_paths", "write_paths", "dont_copy_paths", "copy_always_paths", "open_paths" };
   for (auto k : pathKeys) {
     Json& a = cfg[k];
     if (a.isArr()) for (size_t i = 0; i < a.size(); ++i)
@@ -694,7 +682,7 @@ void Engine::loadConfig() {
 
 void Engine::saveConfigCollapsed(const Json& expandedCfg) {
   Json cfg = expandedCfg;
-  const char* pathKeys[] = { "read_paths", "write_paths", "dont_copy_paths", "copy_always_paths" };
+  const char* pathKeys[] = { "read_paths", "write_paths", "dont_copy_paths", "copy_always_paths", "open_paths" };
   for (auto k : pathKeys) {
     Json a = cfg.at(k);
     if (!a.isArr()) continue;
@@ -744,6 +732,7 @@ static BoxMeta metaFromJson(const Json& j) {
   m.blockInternet = j.at("block_internet").asBool(false);
   m.blockNetFiles = j.at("block_net_files").asBool(false);
   m.blockCapture = j.at("block_capture").asBool(false);
+  m.bgThrottle = j.at("bg_throttle").asBool(false);
   m.extraOpenPaths = strVecFromJson(j, "extra_open_paths");
   m.extraReadPaths = strVecFromJson(j, "extra_read_paths");
   m.extraClosedPaths = strVecFromJson(j, "extra_closed_paths");
@@ -766,6 +755,7 @@ static Json metaToJson(const BoxMeta& m) {
   o["block_internet"] = Json::boolean(m.blockInternet);
   o["block_net_files"] = Json::boolean(m.blockNetFiles);
   o["block_capture"] = Json::boolean(m.blockCapture);
+  o["bg_throttle"] = Json::boolean(m.bgThrottle);
   o["extra_open_paths"] = strVecToJson(m.extraOpenPaths);
   o["extra_read_paths"] = strVecToJson(m.extraReadPaths);
   o["extra_closed_paths"] = strVecToJson(m.extraClosedPaths);
@@ -889,6 +879,7 @@ void Engine::createBoxWithTemplate(const std::string& name, int index, const Box
   appendList("write_paths", L"WriteFilePath");
   appendList("dont_copy_paths", L"DontCopy");
   appendList("copy_always_paths", L"CopyAlways");
+  appendList("open_paths", L"OpenFilePath");
 
   int cl = (meta && meta->copyLimitKb > 0) ? meta->copyLimitKb : config.at("copy_limit_kb").i(0);
   if (cl > 0) sbie({ L"set", wname, L"CopyLimitKb", std::to_wstring(cl) });
@@ -964,7 +955,8 @@ std::string Engine::buildTemplateText() const {
     line("");
   };
   emit("只读直通（静态资源零复制）", "read_paths", "ReadFilePath");
-  emit("禁止迁移（大缓存共享零复制）", "dont_copy_paths", "DontCopy");
+  emit("禁止迁移（大缓存与签名库零复制）", "dont_copy_paths", "DontCopy");
+  emit("放行直通（共享显卡着色器缓存，免重复编译）", "open_paths", "OpenFilePath");
   emit("强制复制（每盒独立写，不弹提示）", "copy_always_paths", "CopyAlways");
   emit("隐藏真实文件（慎用）", "write_paths", "WriteFilePath");
   return out;
@@ -980,6 +972,7 @@ Json parseTemplateIni(const std::string& text) {
   Json cfg = Json::object();
   cfg["read_paths"] = Json::array();
   cfg["dont_copy_paths"] = Json::array();
+  cfg["open_paths"] = Json::array();
   cfg["copy_always_paths"] = Json::array();
   cfg["write_paths"] = Json::array();
   cfg["copy_limit_kb"] = Json::number(1024);
@@ -995,6 +988,7 @@ Json parseTemplateIni(const std::string& text) {
     std::string v = trim(l.substr(eq + 1));
     if (k == "readfilepath") cfg["read_paths"].push(Json::string(v));
     else if (k == "dontcopy") cfg["dont_copy_paths"].push(Json::string(v));
+    else if (k == "openfilepath") cfg["open_paths"].push(Json::string(v));
     else if (k == "copyalways") cfg["copy_always_paths"].push(Json::string(v));
     else if (k == "writefilepath") cfg["write_paths"].push(Json::string(v));
     else if (k == "copylimitkb") cfg["copy_limit_kb"] = Json::number((double)atoi(v.c_str()));
@@ -1008,9 +1002,9 @@ void Engine::applyIncomingConfig(const Json& incoming) {
   if (!incoming.isObj()) return;
   Json merged = config;
   static const char* keys[] = { "config_level", "border_colors", "templates", "read_paths",
-                                "write_paths", "dont_copy_paths", "copy_always_paths", "copy_limit_kb",
-                                "box_name_title", "recover_folders", "auto_start", "start_program",
-                                "box_prefix" };
+                                "write_paths", "dont_copy_paths", "copy_always_paths", "open_paths",
+                                "copy_limit_kb", "box_name_title", "recover_folders", "auto_start",
+                                "start_program", "box_prefix" };
   for (auto k : keys)
     if (incoming.has(k)) merged[k] = incoming.at(k);
   saveConfigCollapsed(merged);
@@ -1084,6 +1078,7 @@ static void applyMetaFieldsFromArgs(BoxMeta& m, const Json& a, const std::string
   if (a.has("block_internet")) m.blockInternet = a.at("block_internet").asBool(false);
   if (a.has("block_net_files")) m.blockNetFiles = a.at("block_net_files").asBool(false);
   if (a.has("block_capture")) m.blockCapture = a.at("block_capture").asBool(false);
+  if (a.has("bg_throttle")) m.bgThrottle = a.at("bg_throttle").asBool(false);
   if (a.has("extra_open_paths")) m.extraOpenPaths = strVecFromJson(a, "extra_open_paths");
   if (a.has("extra_read_paths")) m.extraReadPaths = strVecFromJson(a, "extra_read_paths");
   if (a.has("extra_closed_paths")) m.extraClosedPaths = strVecFromJson(a, "extra_closed_paths");
@@ -1531,12 +1526,60 @@ static double queryDriveTotalMB(const std::wstring& dir) {
   return 0.0;
 }
 
+// Apply or revert host-side background scheduling (BelowNormal + upper-half CPU affinity)
+static std::set<DWORD> gThrottledPids;
+
+static void syncBgThrottle(DWORD pid, bool enable) {
+  if (enable) {
+    if (gThrottledPids.count(pid)) return;
+    HANDLE h = OpenProcess(PROCESS_SET_INFORMATION | PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+    if (!h) return;
+    BOOL priOk = SetPriorityClass(h, BELOW_NORMAL_PRIORITY_CLASS);
+    DWORD_PTR procMask = 0, sysMask = 0;
+    if (GetProcessAffinityMask(h, &procMask, &sysMask) && sysMask) {
+      std::vector<int> bits;
+      for (int b = 0; b < (int)(sizeof(DWORD_PTR) * 8); ++b) {
+        if (sysMask & (((DWORD_PTR)1) << b)) bits.push_back(b);
+      }
+      if (bits.size() >= 8) {
+        DWORD_PTR mask = 0;
+        for (size_t i = bits.size() / 2; i < bits.size(); ++i) mask |= (((DWORD_PTR)1) << bits[i]);
+        SetProcessAffinityMask(h, mask);
+      }
+    }
+    CloseHandle(h);
+    if (priOk) gThrottledPids.insert(pid);
+  } else {
+    if (!gThrottledPids.count(pid)) return;
+    HANDLE h = OpenProcess(PROCESS_SET_INFORMATION | PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+    if (h) {
+      SetPriorityClass(h, NORMAL_PRIORITY_CLASS);
+      DWORD_PTR procMask = 0, sysMask = 0;
+      if (GetProcessAffinityMask(h, &procMask, &sysMask) && sysMask) {
+        SetProcessAffinityMask(h, sysMask);
+      }
+      CloseHandle(h);
+    }
+    gThrottledPids.erase(pid);
+  }
+}
+
 // -------- monitor --------
 Json Engine::cmdMonitor() {
   auto procs = enumProcEntries();
   auto boxes = listBoxes();
   int nCores = (int)GetActiveProcessorCount(ALL_PROCESSOR_GROUPS);
   if (nCores <= 0) nCores = 1;
+
+  // Prune exited PIDs from throttle tracker
+  {
+    std::set<DWORD> alive;
+    for (const auto& p : procs) alive.insert(p.pid);
+    for (auto it = gThrottledPids.begin(); it != gThrottledPids.end(); ) {
+      if (!alive.count(*it)) it = gThrottledPids.erase(it);
+      else ++it;
+    }
+  }
 
   LONGLONG nowQ = qpcNow();
   std::map<DWORD, double> gpuPct, vramBytes;
@@ -1575,8 +1618,16 @@ Json Engine::cmdMonitor() {
     }
 
     const ProcEntry* mainp = nullptr;
+    bool bgThrottle = false;
+    {
+      auto mit = boxMetas.find(box);
+      if (mit != boxMetas.end()) bgThrottle = mit->second.bgThrottle;
+    }
     for (auto* p : userProcs) {
-      if (toLower(p->exe).find("jx3client") != std::string::npos) { mainp = p; break; }
+      if (toLower(p->exe).find("jx3client") != std::string::npos) {
+        syncBgThrottle(p->pid, bgThrottle);
+        if (!mainp) mainp = p;
+      }
     }
     if (!mainp) {
       for (auto* p : userProcs) {
@@ -1737,7 +1788,6 @@ Json Engine::cmdGetSettings() {
   o["sandbox_root"] = Json::string(WToU8(sandboxRoot));
   o["template_path"] = Json::string(WToU8(templatePath));
   o["sbie_ini_path"] = Json::string("C:\\Windows\\Sandboxie.ini");
-  o["auto_start_sbie"] = Json::boolean(autoStartSbie);
   o["auto_stop_sbie"] = Json::boolean(autoStopSbie);
   o["auto_close_launcher"] = Json::boolean(autoCloseLauncher);
   o["onboarded"] = Json::boolean(onboarded);
@@ -1784,6 +1834,7 @@ Json Engine::cmdGetSummary() {
   Json rules = Json::object();
   rules["read"] = Json::number((double)config.at("read_paths").size());
   rules["dont_copy"] = Json::number((double)config.at("dont_copy_paths").size());
+  rules["open"] = Json::number((double)config.at("open_paths").size());
   rules["copy_always"] = Json::number((double)config.at("copy_always_paths").size());
   rules["write"] = Json::number((double)config.at("write_paths").size());
   o["rules"] = rules;
@@ -1818,7 +1869,6 @@ Json Engine::cmdSavePaths(const Json& a) {
       applySandboxRootToIni(sandboxRoot);
     }
   }
-  if (a.has("autoStartSbie")) autoStartSbie = a.at("autoStartSbie").asBool(false);
   if (a.has("autoStopSbie")) autoStopSbie = a.at("autoStopSbie").asBool(false);
   if (a.has("onboarded")) onboarded = a.at("onboarded").asBool(false);
   saveSettingsFile();

@@ -75,6 +75,7 @@ static void testTemplateIni() {
       "CopyLimitKb = 2048\n"
       "ReadFilePath = {GAME_ROOT}\\Pakv4\\*\n"
       "DontCopy = {GAME_ROOT}\\zsCache\\*\n"
+      "OpenFilePath = %Local AppData%\\NVIDIA\\DXCache\\*\n"
       "CopyAlways = {GAME_ROOT}\\temp\\*\n";
   Json cfg = parseTemplateIni(ini);
   EXPECT(cfg.at("box_name_title").s() == "y", "ini BoxNameTitle");
@@ -82,6 +83,7 @@ static void testTemplateIni() {
   EXPECT(cfg.at("copy_limit_kb").i() == 2048, "ini CopyLimitKb");
   EXPECT(cfg.at("read_paths").size() == 1 && cfg.at("read_paths")[0].s() == "{GAME_ROOT}\\Pakv4\\*", "ini ReadFilePath");
   EXPECT(cfg.at("dont_copy_paths").size() == 1, "ini DontCopy");
+  EXPECT(cfg.at("open_paths").size() == 1 && cfg.at("open_paths")[0].s() == "%Local AppData%\\NVIDIA\\DXCache\\*", "ini OpenFilePath");
   EXPECT(cfg.at("copy_always_paths").size() == 1, "ini CopyAlways");
 }
 
@@ -101,13 +103,17 @@ static void testEngineIntegration() {
   EXPECT(attr != INVALID_FILE_ATTRIBUTES, "auto-generated config.json on first start");
 
   Json s = eng.handle("get_settings", Json::object());
-  EXPECT(s.isObj() && !s.at("sbie_dir").s().empty() && !s.at("game_root").s().empty() && !s.at("sandbox_root").s().empty(), "get_settings includes sandbox_root");
+  EXPECT(s.isObj() && !s.at("sbie_dir").s().empty() && !s.at("game_root").s().empty() &&
+         !s.at("sandbox_root").s().empty() && !s.has("auto_start_sbie"), "get_settings includes sandbox_root and omits auto_start_sbie");
 
   Json env = eng.handle("check_env", Json::object());
   EXPECT(env.isObj() && env.at("items").isArr() && env.at("items").size() == 4, "check_env shape");
 
   Json tpl = eng.handle("get_template", Json::object());
-  EXPECT(tpl.isObj() && tpl.at("read_paths").isArr() && tpl.at("copy_always_paths").isArr() && tpl.at("copy_limit_kb").i() > 0, "get_template");
+  EXPECT(tpl.isObj() && tpl.at("read_paths").isArr() && tpl.at("read_paths").size() >= 4 &&
+         tpl.at("open_paths").isArr() && tpl.at("open_paths").size() >= 5 &&
+         tpl.at("dont_copy_paths").size() >= 2 &&
+         tpl.at("copy_always_paths").isArr() && tpl.at("copy_limit_kb").i() > 0, "get_template");
 
   Json stats = eng.handle("sys_stats", Json::object());
   EXPECT(stats.isObj() && stats.at("ram").d() >= 0.0 && stats.at("ram").d() <= 100.0, "sys_stats");
@@ -122,7 +128,8 @@ static void testEngineIntegration() {
     if (boxes.size() > 0) {
       const Json& b0 = boxes[0];
       EXPECT(b0.has("border_color") && b0.has("box_name_title") && b0.has("start_program") &&
-             b0.has("copy_limit_kb") && b0.has("drop_admin") && b0.has("auto_delete"),
+             b0.has("copy_limit_kb") && b0.has("drop_admin") && b0.has("auto_delete") &&
+             b0.has("bg_throttle"),
              "list_boxes includes extensible BoxMeta fields");
     }
 
